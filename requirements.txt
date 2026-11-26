@@ -1,0 +1,8 @@
+# CAPUEE Smart Water Boiler - Local PC / Raspberry Pi Dependencies
+numpy>=1.26
+scipy>=1.12
+pyserial>=3.5
+requests>=2.31
+matplotlib>=3.8
+streamlit>=1.35
+plotly>=5.20
