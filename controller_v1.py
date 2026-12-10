@@ -6,7 +6,6 @@ to a dynamic water temperature target with a ±2°C hysteresis deadband.
 """
 
 from dataclasses import dataclass
-from typing import Tuple
 
 from edge_ai.config import KETTLE_PROTOTYPE, PlantConfig
 
@@ -15,7 +14,7 @@ from edge_ai.config import KETTLE_PROTOTYPE, PlantConfig
 class Iter1Decision:
     command: str          # 'H' (ON) or 'L' (OFF)
     t_target_c: float     # Dynamic setpoint (°C)
-    price_tier: str       # 'CHEAP', 'NORMAL', 'PEAK', or 'BOOST'/'AWAY'
+    price_tier: str       # 'CHEAP', 'NORMAL', 'PEAK', 'AWAY', or 'SAFETY_CUTOFF'
 
 
 class PricePercentileController:
@@ -41,15 +40,11 @@ class PricePercentileController:
         p25_eur_kwh: float,
         p75_eur_kwh: float,
         away_mode: bool = False,
-        boost_active: bool = False,
     ) -> Iter1Decision:
         if t_water_c >= self.plant.t_hard_cutoff_c:
             return Iter1Decision("L", self.t_peak_c, "SAFETY_CUTOFF")
 
-        if boost_active:
-            target = self.t_normal_c + 5.0
-            tier = "BOOST"
-        elif away_mode:
+        if away_mode:
             target = self.plant.t_min_eco_c
             tier = "AWAY"
         elif price_eur_kwh <= p25_eur_kwh:

@@ -5,7 +5,7 @@ Runs on your laptop or Raspberry Pi:
   1. Loads today's 24h Spanish PVPC electricity prices via REE API (cached in data/prices_today.json)
   2. Connects to the ESP32 over USB serial (115200 bps) or runs --mock for offline testing
   3. On every ~5-second telemetry frame (T_water;I_rms;relay_state):
-       - Reads optional Manual Boost / Away override from data/state_override.json
+       - Reads optional Manual Relay (/go, /stop) or Away override from data/state_override.json
        - Logs Power (W), Energy (Wh), and Cost (€) to data/telemetry_log.csv & data/history.db
        - Evaluates Iteration 1 (Price P25/P75) OR Iteration 2 (Edge-AI Habit + Bellman DP MPC)
        - Sends 'H' (Relay ON) or 'L' (Relay OFF) back to the ESP32 over USB UART
@@ -22,14 +22,15 @@ Examples:
 """
 
 import argparse
+from dataclasses import replace
 import json
 import os
 from datetime import datetime
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from controller_v1 import PricePercentileController
 from edge_ai import BOILER_80L, KETTLE_PROTOTYPE, EdgeAIEngine
-from redElectricaAPI import fetch_or_load_daily_prices, get_24h_price_vector
+from redElectricaAPI import fetch_or_load_daily_prices, get_24h_co2_vector, get_24h_price_vector
 from serial_manager import MockSerialManager, SerialManager
 from telegram_bot import TelegramBotBridge, load_telegram_credentials, read_override
 
@@ -40,11 +41,15 @@ DB_PATH = os.path.join(DATA_DIR, "history.db")
 PRICES_PATH = os.path.join(DATA_DIR, "prices_today.json")
 OVERRIDE_PATH = os.path.join(DATA_DIR, "state_override.json")
 
+# Optional bench-test fixed target temperature override (°C).
+# Leave as None for normal dynamic setpoints, or pass --target-temp 35 on the CLI.
+TEST_TARGET_TEMP_C: Optional[float] = None
 
-def read_override_state(now: datetime) -> Tuple[bool, bool, str]:
-    """Read (away_mode, boost_active, manual_relay) written by Telegram bot or dashboard."""
+
+def read_override_state(now: datetime) -> Tuple[bool, str]:
+    """Read (away_mode, manual_relay) written by Telegram bot or dashboard."""
     ov = read_override(now)
-    return ov["away_mode"], ov["boost_active"], (ov["manual_relay"] or "")
+    return ov["away_mode"], (ov["manual_relay"] or "")
 
 
 def main() -> None:
@@ -57,10 +62,29 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=0, help="Stop after N telemetry frames (0 = run forever)")
     parser.add_argument("--force-api", action="store_true", help="Force fresh REE API fetch ignoring today's cache")
     parser.add_argument("--no-telegram", action="store_true", help="Disable background Telegram bot listener even if .env is configured")
+    parser.add_argument(
+        "--target-temp",
+        type=float,
+        default=TEST_TARGET_TEMP_C,
+        help="Temporary fixed target temperature in °C for bench testing (0 to use normal dynamic setpoints)",
+    )
     args = parser.parse_args()
 
     os.makedirs(DATA_DIR, exist_ok=True)
     plant = KETTLE_PROTOTYPE if args.plant == "kettle" else BOILER_80L
+    target_override_c = args.target_temp if (args.target_temp is not None and args.target_temp > 0) else None
+    if target_override_c is not None:
+        safe_target_c = min(float(target_override_c), plant.t_hard_cutoff_c - 5.0)
+        plant = replace(
+            plant,
+            t_min_eco_c=safe_target_c,
+            t_comfort_c=safe_target_c,
+            t_max_safe_c=safe_target_c,
+        )
+        print(
+            f"[TEST] Fixed target override active: {safe_target_c:.1f}°C "
+            f"(ON <= {safe_target_c - 2.0:.1f}°C, OFF >= {safe_target_c + 2.0:.1f}°C)"
+        )
 
     # Optional integrated Telegram Bot listener (auto-starts if TELEGRAM_BOT_TOKEN is in .env or env)
     tg_bot = None
@@ -81,6 +105,10 @@ def main() -> None:
     # 2. Initialize Edge-AI Engine (handles SQLite + CSV logging, draw detection, Twin, and MPC) & Iter 1 controller
     engine = EdgeAIEngine(plant=plant, db_path=DB_PATH)
     iter1_ctrl = PricePercentileController(plant=plant)
+    if target_override_c is not None:
+        iter1_ctrl.t_cheap_c = plant.t_comfort_c
+        iter1_ctrl.t_normal_c = plant.t_comfort_c
+        iter1_ctrl.t_peak_c = plant.t_comfort_c
 
     # 3. Connect to physical ESP32 or Mock simulator
     if args.mock:
@@ -114,10 +142,8 @@ def main() -> None:
                 p75 = float(prices_data["p75_eur_kwh"])
 
             price_now = float(prices_data["hours"][hour_idx]["price_eur_kwh"])
-            away_mode, boost_active, manual_relay = read_override_state(now)
+            away_mode, manual_relay = read_override_state(now)
             engine.set_away_mode(away_mode)
-            if boost_active and not engine.is_boost_active(now):
-                engine.trigger_manual_boost(now, duration_minutes=30)
 
             # Decide target setpoint & relay command ('H' or 'L')
             # Highest priority: explicit manual relay override from Telegram (/go or /stop)
@@ -129,6 +155,7 @@ def main() -> None:
                     cmd = manual_relay
                     mode_tag = "FORCE_ON" if cmd == "H" else "FORCE_OFF"
                 engine.current_target_c = plant.t_max_safe_c if cmd == "H" else plant.t_min_eco_c
+                last_plan_hour = -1  # Force Edge-AI replan immediately when returning to /auto
             elif args.mode == "iter1":
                 decision = iter1_ctrl.evaluate(
                     t_water_c=frame.t_water_c,
@@ -137,19 +164,19 @@ def main() -> None:
                     p25_eur_kwh=p25,
                     p75_eur_kwh=p75,
                     away_mode=away_mode,
-                    boost_active=boost_active,
                 )
                 engine.current_target_c = decision.t_target_c
                 cmd = decision.command
                 mode_tag = decision.price_tier
             else:
                 # Re-solve 24-hour Bellman DP schedule at the start of every hour (or on first frame)
-                if hour_idx != last_plan_hour or boost_active:
+                if hour_idx != last_plan_hour:
                     prices_24h = get_24h_price_vector(prices_data, start_hour=hour_idx)
-                    engine.plan_next_24h(now, t_current_c=frame.t_water_c, prices_24h=prices_24h)
+                    co2_24h = get_24h_co2_vector(prices_data, start_hour=hour_idx)
+                    engine.plan_next_24h(now, t_current_c=frame.t_water_c, prices_24h=prices_24h, co2_24h=co2_24h)
                     last_plan_hour = hour_idx
                 cmd = engine.decide_relay_command(now, frame.t_water_c, frame.relay_state)
-                mode_tag = "BOOST" if boost_active else ("AWAY" if away_mode else "EDGE_AI")
+                mode_tag = "AWAY" if away_mode else "EDGE_AI"
 
             # Send relay command back to ESP32 over USB UART
             ser_mgr.send_command(cmd)

@@ -20,10 +20,20 @@
 // HARDWARE CONFIGURATION (Select FireBeetle-ESP32 in Tools -> Board -> esp32)
 // =========================================================================
 #define ADS1115_ADDRESS   0x48
-#define RELAY_PIN         D0      // 5V/230V Relay control pin (Normally Open)
+#define RELAY_PIN         D7      // Do NOT use D0/D1 with USB Serial (on FireBeetle-ESP32, D0=RX0, D1=TX0!)
 #define T_SENSOR_PIN      A0      // Analog temperature probe pin (from lc2.ino)
 
-// Set to 1 if using a waterproof digital DS18B20 probe on D2 instead of analog A0
+// Temperature sensor source selection:
+//   USE_TEMP_SENSOR  = 0  -> Dummy 25.0°C (for bench testing without a temp sensor)
+//   USE_ADS1115_TEMP = 1  -> LM35 connected to the external ADS1115 ADC module (recommended, zero dead-zone!)
+//   USE_DS18B20      = 1  -> Waterproof digital DS18B20 probe on D2
+//   (both 0)              -> Analog LM35 connected directly to ESP32 pin A0
+#define USE_TEMP_SENSOR   1
+#define USE_ADS1115_TEMP  1
+#define ADS1115_TEMP_CH   0       // ADS1115 channel for LM35: 0=A0, 2=A2, 3=A3 (A1 is used by SCT-013 CT)
+#define ADS1115_CT_CH     1       // ADS1115 channel for SCT-013 current transformer (A1)
+
+// Set to 1 if using a waterproof digital DS18B20 probe on D2 instead of LM35
 // (Requires OneWire + DallasTemperature libraries installed in Arduino IDE)
 #define USE_DS18B20       0
 #if USE_DS18B20
@@ -43,10 +53,12 @@ const double T_HARD_CUTOFF_C       = 95.0;   // Unconditional kettle safety limi
 const double T_SENSOR_MIN_VALID_C  = 0.0;    // Detect disconnected sensor fault
 const unsigned long WATCHDOG_MS    = 60000;  // 60s timeout if PC stops responding
 
-// Current sensor calibration (SCT-013-030: 30A / 1V, midpoint offset ~1.64V)
-const double V_OFFSET_CALIB        = 1.64;   // Calibrate at 0A load
+// Current sensor calibration (SCT-013-030: 30A / 1V, auto-zeroed DC midpoint ~1.64V)
+const double V_OFFSET_CALIB        = 1.64;   // Nominal midpoint reference (actual DC bias is subtracted live)
 const double CT_AMPS_PER_VOLT      = 30.0;   // 30A per 1V shunt output
-const double GRID_FREQ_HZ          = 50.0;   // European mains frequency
+const double I_NOISE_FLOOR_A       = 0.15;   // Clamp tiny residual ADC / breadboard hum below 0.15A to 0.0A
+const int SAMPLES_PER_RMS_BLOCK    = 500;    // ~0.5s block (~25 full 50Hz cycles) for exact live DC removal
+const int BLOCKS_PER_FRAME         = 10;     // 10 x 0.5s = ~5s telemetry frame
 
 // Analog temperature calibration (from Data_acquisition_actuation.pdf slide 13)
 const double T_ANALOG_OFFSET_C     = 0.0;    // Adjust empirically against reference thermometer
@@ -56,29 +68,38 @@ const double T_ANALOG_OFFSET_C     = 0.0;    // Adjust empirically against refer
 // =========================================================================
 byte writeBuf[3];
 unsigned long time_ant_us          = 0;
-double quadratic_sum_rms           = 0.0;
-int quadratic_sum_counter          = 0;
+double block_sum_x_dt              = 0.0;
+double block_sum_x2_dt             = 0.0;
+double block_sum_dt                = 0.0;
+int block_sample_counter           = 0;
 double accumulated_current         = 0.0;
 int accumulated_counter            = 0;
 
 int current_relay_state            = 0;      // 0 = OFF, 1 = ON
 int requested_relay_state          = 0;      // Last command received from Python PC
 unsigned long last_pc_cmd_ms       = 0;      // Watchdog timestamp
+double last_t_water_c              = 25.0;   // Latest measured water temperature (°C)
 
 // =========================================================================
 // HELPER FUNCTIONS (Divide et impera)
 // =========================================================================
-void config_i2c() {
-  Wire.begin();
-  writeBuf[0] = 1;           // Config register
-  writeBuf[1] = 0b11010010;  // AIN1 & GND, ±4.096V PGA, Continuous conversion mode
-  writeBuf[2] = 0b11100101;  // 860 SPS data rate
+void select_ads1115_channel(uint8_t channel) {
+  // MUX bits [14:12]: 100=AIN0, 101=AIN1, 110=AIN2, 111=AIN3; PGA=001 (±4.096V); MODE=0 (Continuous)
+  uint8_t mux_bits = (0b100 | (channel & 0x03)) << 4;
+  writeBuf[0] = 1;                       // Config register
+  writeBuf[1] = 0b10000010 | mux_bits;   // Single-ended AINx vs GND, ±4.096V, Continuous
+  writeBuf[2] = 0b11100101;              // 860 SPS data rate
 
   Wire.beginTransmission(ADS1115_ADDRESS);
   Wire.write(writeBuf[0]);
   Wire.write(writeBuf[1]);
   Wire.write(writeBuf[2]);
   Wire.endTransmission();
+}
+
+void config_i2c() {
+  Wire.begin();
+  select_ads1115_channel(ADS1115_CT_CH);
   delay(200);
 }
 
@@ -96,12 +117,34 @@ float read_ads_voltage() {
 }
 
 double read_water_temperature() {
-#if USE_DS18B20
+#if !USE_TEMP_SENSOR
+  return 25.0;  // Safe bench-test value when no temperature probe is connected yet
+#elif USE_ADS1115_TEMP
+  // Switch ADS1115 momentarily from CT channel (A1) to LM35 channel (A0)
+  select_ads1115_channel(ADS1115_TEMP_CH);
+  delay(5);  // Wait >2 conversion periods at 860 SPS (1.16 ms/sample) for settled reading
+
+  double v_sum = 0.0;
+  for (int i = 0; i < 5; i++) {
+    v_sum += read_ads_voltage();
+    delay(2);
+  }
+  double v_lm35 = v_sum / 5.0;
+
+  // Switch ADS1115 right back to SCT-013 current channel (A1) and reset RMS timer
+  select_ads1115_channel(ADS1115_CT_CH);
+  delay(5);
+  time_ant_us = micros();
+
+  // LM35 outputs 10 mV per °C (0.01 V/°C) with zero dead-zone on ADS1115
+  double tempC = (v_lm35 / 0.01) + T_ANALOG_OFFSET_C;
+  return tempC;
+#elif USE_DS18B20
   ds18b20.requestTemperatures();
   double tempC = ds18b20.getTempCByIndex(0);
   return tempC;
 #else
-  // Average 10 quick analog reads to reduce ESP32 ADC noise
+  // Average 10 quick analog reads on ESP32 A0
   long adc_sum = 0;
   for (int i = 0; i < 10; i++) {
     adc_sum += analogRead(T_SENSOR_PIN);
@@ -129,15 +172,22 @@ void apply_relay_with_safety(double t_water_c) {
 }
 
 void handle_incoming_serial() {
+  bool got_cmd = false;
   while (Serial.available() > 0) {
     char cmd = Serial.read();
     if (cmd == 'H' || cmd == 'h') {
       requested_relay_state = 1;
       last_pc_cmd_ms = millis();
+      got_cmd = true;
     } else if (cmd == 'L' || cmd == 'l') {
       requested_relay_state = 0;
       last_pc_cmd_ms = millis();
+      got_cmd = true;
     }
+  }
+  if (got_cmd) {
+    // React immediately to Python / Telegram commands instead of waiting 5 seconds
+    apply_relay_with_safety(last_t_water_c);
   }
 }
 
@@ -166,38 +216,47 @@ void loop() {
   // 1. Check incoming PC commands ('H' / 'L') continuously
   handle_incoming_serial();
 
-  // 2. Sample instantaneous current every 1 ms (20 samples = 1 power cycle at 50 Hz)
+  // 2. Sample instantaneous CT voltage every 1 ms and accumulate time-weighted AC variance
   unsigned long act_time_us = micros();
   unsigned long dif_time_us = act_time_us - time_ant_us;
 
   if (dif_time_us >= 1000) {
     time_ant_us = act_time_us;
-    double v_inst = read_ads_voltage() - V_OFFSET_CALIB;
-    double i_inst = v_inst * CT_AMPS_PER_VOLT;
-    quadratic_sum_rms += i_inst * i_inst * (dif_time_us / 1000000.0);
-    quadratic_sum_counter++;
+    double dt_s = dif_time_us / 1000000.0;
+    double v_rel = read_ads_voltage() - V_OFFSET_CALIB;
+    block_sum_dt += dt_s;
+    block_sum_x_dt += v_rel * dt_s;
+    block_sum_x2_dt += v_rel * v_rel * dt_s;
+    block_sample_counter++;
   }
 
-  // 3. Every 20 samples (~20 ms = 1 AC cycle), compute single-cycle I_rms
-  if (quadratic_sum_counter >= 20) {
-    double i_rms = sqrt(GRID_FREQ_HZ * quadratic_sum_rms);
-    quadratic_sum_rms = 0.0;
-    quadratic_sum_counter = 0;
+  // 3. Every 500 samples (~0.5 s = ~25 AC cycles), remove live DC bias drift and compute AC I_rms
+  if (block_sample_counter >= SAMPLES_PER_RMS_BLOCK) {
+    double mean_v = (block_sum_dt > 0.0) ? (block_sum_x_dt / block_sum_dt) : 0.0;
+    double var_v = (block_sum_dt > 0.0) ? ((block_sum_x2_dt / block_sum_dt) - (mean_v * mean_v)) : 0.0;
+    double v_rms_ac = (var_v > 0.0) ? sqrt(var_v) : 0.0;
+    double i_rms = v_rms_ac * CT_AMPS_PER_VOLT;
 
-    if (i_rms < 0.1) {
-      i_rms = 0.0;  // Suppress ADC noise floor
+    block_sum_x_dt = 0.0;
+    block_sum_x2_dt = 0.0;
+    block_sum_dt = 0.0;
+    block_sample_counter = 0;
+
+    if (i_rms < I_NOISE_FLOOR_A) {
+      i_rms = 0.0;  // Suppress residual ADC / 50Hz hum floor
     }
     accumulated_current += i_rms;
     accumulated_counter++;
   }
 
-  // 4. Every 250 AC cycles (~5 seconds), read temp, enforce safety, and send telemetry frame
-  if (accumulated_counter >= 250) {
+  // 4. Every 10 blocks (~5 seconds), read temp, enforce safety, and send telemetry frame
+  if (accumulated_counter >= BLOCKS_PER_FRAME) {
     double filtered_irms = accumulated_current / accumulated_counter;
     accumulated_current = 0.0;
     accumulated_counter = 0;
 
     double t_water = read_water_temperature();
+    last_t_water_c = t_water;
     apply_relay_with_safety(t_water);
 
     // Course semicolon-separated format: T_water;I_rms;relay_state\n

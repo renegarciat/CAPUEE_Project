@@ -7,7 +7,6 @@ Local PC architecture so the ESP32 stays dedicated to fast 1ms RMS sampling & sa
 Commands supported in Telegram:
   /go         - Force relay ON (manual override; 95°C hardware safety still active)
   /stop       - Force relay OFF (manual override)
-  /boost      - 30-minute manual comfort pre-heat boost (alias: /preheat)
   /holiday    - Enable Away / Eco-Slumber mode (alias: /away)
   /auto       - Clear overrides and return to automatic Edge-AI / Price control (alias: /back_home)
   /status     - Reply with live temperature, current, power, price, relay, and mode
@@ -26,7 +25,7 @@ import json
 import os
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Dict, Optional, Tuple
 
 try:
@@ -68,20 +67,17 @@ def load_telegram_credentials() -> Tuple[Optional[str], Optional[str]]:
 
 def write_override(
     away_mode: bool = False,
-    boost_minutes: int = 0,
     manual_relay: Optional[str] = None,
     source: str = "telegram",
 ) -> Dict:
     """
     Persist override state to data/state_override.json read by main_loop.py & dashboard.
-      - manual_relay: 'H' (force ON), 'L' (force OFF), or None (automatic / boost / away)
+      - manual_relay: 'H' (force ON), 'L' (force OFF), or None (automatic / away)
     """
     os.makedirs(DATA_DIR, exist_ok=True)
     now = datetime.now()
-    boost_until = (now + timedelta(minutes=boost_minutes)).isoformat() if boost_minutes > 0 else None
     payload = {
         "away_mode": bool(away_mode),
-        "boost_until": boost_until,
         "manual_relay": manual_relay if manual_relay in ("H", "L") else None,
         "updated_at": now.isoformat(),
         "source": source,
@@ -93,23 +89,19 @@ def write_override(
 
 def read_override(now: Optional[datetime] = None) -> Dict:
     """Read current override state from data/state_override.json."""
-    now = now or datetime.now()
-    default = {"away_mode": False, "boost_active": False, "boost_until": None, "manual_relay": None}
+    _ = now
+    default = {"away_mode": False, "manual_relay": None}
     if not os.path.exists(OVERRIDE_PATH):
         return default
     try:
         with open(OVERRIDE_PATH, "r", encoding="utf-8") as f:
             raw = json.load(f)
         away = bool(raw.get("away_mode", False))
-        boost_until_str = raw.get("boost_until")
-        boost_active = bool(boost_until_str and now < datetime.fromisoformat(boost_until_str))
         manual_relay = raw.get("manual_relay")
         if manual_relay not in ("H", "L"):
             manual_relay = None
         return {
             "away_mode": away,
-            "boost_active": boost_active,
-            "boost_until": boost_until_str if boost_active else None,
             "manual_relay": manual_relay,
         }
     except Exception:
@@ -123,8 +115,6 @@ def format_live_status() -> str:
         ov_str = "MANUAL FORCE ON (/go)"
     elif ov["manual_relay"] == "L":
         ov_str = "MANUAL FORCE OFF (/stop)"
-    elif ov["boost_active"]:
-        ov_str = "MANUAL BOOST 30m (/boost)"
     elif ov["away_mode"]:
         ov_str = "HOLIDAY / AWAY (/holiday)"
     else:
@@ -164,23 +154,19 @@ def handle_command_text(text: str) -> str:
         cmd = cmd.split("@", 1)[0]
 
     if cmd == "/go":
-        write_override(away_mode=False, boost_minutes=0, manual_relay="H")
+        write_override(away_mode=False, manual_relay="H")
         return "Relay FORCED ON (/go). Circuit will close on next tick (95°C safety cutoff remains active). Send /auto to resume smart control."
 
     if cmd == "/stop":
-        write_override(away_mode=False, boost_minutes=0, manual_relay="L")
+        write_override(away_mode=False, manual_relay="L")
         return "Relay FORCED OFF (/stop). Circuit will stay open until you send /auto or /go."
 
-    if cmd in ("/boost", "/preheat"):
-        write_override(away_mode=False, boost_minutes=30, manual_relay=None)
-        return "Manual Boost ACTIVE for 30 minutes (/boost). Water will pre-heat to comfort temperature, then return to Auto mode."
-
     if cmd in ("/holiday", "/away"):
-        write_override(away_mode=True, boost_minutes=0, manual_relay=None)
+        write_override(away_mode=True, manual_relay=None)
         return "Holiday / Away mode ACTIVE (/holiday). Boiler is entering eco-slumber to minimize standby losses. Send /back_home when returning."
 
     if cmd in ("/auto", "/back_home", "/back-home"):
-        write_override(away_mode=False, boost_minutes=0, manual_relay=None)
+        write_override(away_mode=False, manual_relay=None)
         return "Returned to AUTO smart control (/auto). Price-aware / Edge-AI scheduling resumed."
 
     if cmd == "/status":
@@ -192,12 +178,11 @@ def handle_command_text(text: str) -> str:
             "• /status - Live temperature, power, price & relay state\n"
             "• /go - Force relay ON (manual override)\n"
             "• /stop - Force relay OFF (manual override)\n"
-            "• /boost or /preheat - 30-min comfort pre-heat\n"
             "• /holiday - Away / eco-slumber mode\n"
             "• /auto or /back_home - Resume automatic smart control"
         )
 
-    return "Command not recognized. Send /help to see valid commands (/status, /go, /stop, /boost, /holiday, /auto)."
+    return "Command not recognized. Send /help to see valid commands (/status, /go, /stop, /holiday, /auto)."
 
 
 def parse_allowed_chat_ids(raw_chat_ids: Optional[str]) -> Optional[set]:
@@ -278,7 +263,7 @@ class TelegramBotBridge:
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._run_loop, name="TelegramBotThread", daemon=True)
         self._thread.start()
-        print("[TELEGRAM] Background bot listener active (/status, /go, /stop, /boost, /holiday, /auto).")
+        print("[TELEGRAM] Background bot listener active (/status, /go, /stop, /holiday, /auto).")
 
     def stop(self) -> None:
         self._stop_event.set()

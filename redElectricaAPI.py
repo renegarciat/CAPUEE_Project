@@ -33,6 +33,8 @@ BASE_URL = (
     "https://apidatos.ree.es/es/datos/"
     "mercados/precios-mercados-tiempo-real"
 )
+ESIOS_CARBON_INDICATOR_ID = "10355"
+ESIOS_CARBON_URL = f"https://api.esios.ree.es/indicators/{ESIOS_CARBON_INDICATOR_ID}"
 
 TIMEZONE = ZoneInfo("Europe/Madrid")
 
@@ -105,6 +107,108 @@ def fetch_electricity_prices(
 
     except Exception as error:
         print(f"[REE API] Request failed (will use cache/fallback): {error}")
+        return None
+
+
+def load_esios_token(env_path: Optional[str] = None) -> str:
+    """Read optional ESIOS_TOKEN from environment or local .env file (never hardcode tokens)."""
+    token = os.getenv("ESIOS_TOKEN", "").strip()
+    if not token:
+        path = env_path or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    for raw_line in f:
+                        line = raw_line.strip()
+                        if not line or line.startswith("#") or "=" not in line:
+                            continue
+                        k, v = line.split("=", 1)
+                        if k.strip() == "ESIOS_TOKEN":
+                            token = v.strip().strip('"').strip("'")
+                            break
+            except Exception:
+                pass
+    if token.lower() in ("", "your_esios_token_here"):
+        return ""
+    return token
+
+
+def fetch_esios_co2_hourly(
+    target_date: Optional[datetime] = None,
+    token: Optional[str] = None,
+    timeout_s: float = 12.0,
+) -> Optional[Dict[int, float]]:
+    """
+    Fetch real-time Spanish grid CO2 intensity from REE ESIOS indicator 10355.
+    Converts tCO2/MWh -> gCO2/kWh (x1000) and averages values by Europe/Madrid hour (0..23).
+    Returns None gracefully if ESIOS_TOKEN is not configured or the request fails.
+    """
+    api_token = (token if token is not None else load_esios_token()).strip()
+    if not api_token:
+        return None
+
+    now = target_date.astimezone(TIMEZONE) if (target_date and target_date.tzinfo) else (
+        target_date.replace(tzinfo=TIMEZONE) if target_date else datetime.now(TIMEZONE)
+    )
+    start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    end_date = now.replace(hour=23, minute=59, second=0, microsecond=0)
+
+    params = {
+        "start_date": start_date.strftime("%Y-%m-%dT%H:%M"),
+        "end_date": end_date.strftime("%Y-%m-%dT%H:%M"),
+    }
+    headers = {
+        "Accept": "application/json; application/vnd.esios-api-v1+json",
+        "Content-Type": "application/json",
+        "x-api-key": api_token,
+    }
+
+    try:
+        if requests is not None:
+            response = requests.get(
+                ESIOS_CARBON_URL,
+                params=params,
+                headers=headers,
+                timeout=timeout_s,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        else:
+            query = urllib.parse.urlencode(params)
+            req = urllib.request.Request(f"{ESIOS_CARBON_URL}?{query}", headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                if not (200 <= resp.status < 300):
+                    return None
+                payload = json.loads(resp.read().decode("utf-8"))
+
+        values = payload.get("indicator", {}).get("values", [])
+        if not values:
+            return None
+
+        buckets: Dict[int, List[float]] = {}
+        for entry in values:
+            geo_id = entry.get("geo_id")
+            if geo_id not in (None, 8741, "8741"):
+                continue
+            raw_val = entry.get("value")
+            dt_str = entry.get("datetime")
+            if raw_val is None or not dt_str:
+                continue
+            try:
+                dt_local = datetime.fromisoformat(str(dt_str)).astimezone(TIMEZONE)
+                val_f = float(raw_val)
+            except (ValueError, TypeError):
+                continue
+            # ESIOS indicator 10355 reports tCO2/MWh (~0.10-0.35); convert to gCO2/kWh
+            g_per_kwh = round(val_f * 1000.0, 2) if val_f < 5.0 else round(val_f, 2)
+            buckets.setdefault(dt_local.hour, []).append(g_per_kwh)
+
+        if not buckets:
+            return None
+        return {hr: round(float(np.mean(vals)), 2) for hr, vals in buckets.items()}
+
+    except Exception as error:
+        print(f"[ESIOS CO2] Request failed (using tier estimate): {error}")
         return None
 
 
@@ -283,14 +387,28 @@ def fetch_or_load_daily_prices(
         prices = list(FALLBACK_PRICES_24H)
 
     tiers, p25, p75 = _classify_tiers(prices)
+    co2_by_hour = fetch_esios_co2_hourly(target_date=day)
+    co2_source = "REE_ESIOS_10355" if co2_by_hour else "PRICE_TIER_ESTIMATE"
+
     hours_list = []
+    last_co2 = None
+    if co2_by_hour:
+        first_hr = sorted(co2_by_hour.keys())[0]
+        last_co2 = co2_by_hour[first_hr]
+
     for h in range(24):
-        co2_est = 90.0 if tiers[h] == "CHEAP" else (210.0 if tiers[h] == "PEAK" else 145.0)
+        if co2_by_hour and h in co2_by_hour:
+            co2_val = co2_by_hour[h]
+            last_co2 = co2_val
+        elif last_co2 is not None:
+            co2_val = last_co2
+        else:
+            co2_val = 90.0 if tiers[h] == "CHEAP" else (210.0 if tiers[h] == "PEAK" else 145.0)
         hours_list.append({
             "hour": h,
             "hour_iso": hour_isos[h],
             "price_eur_kwh": prices[h],
-            "co2_g_kwh": co2_est,
+            "co2_g_kwh": co2_val,
             "price_tier": tiers[h],
         })
 
@@ -301,6 +419,7 @@ def fetch_or_load_daily_prices(
         "geo_limit": GEO_LIMIT,
         "geo_id": GEO_ID,
         "source": source,
+        "co2_source": co2_source,
         "p25_eur_kwh": round(p25, 5),
         "p75_eur_kwh": round(p75, 5),
         "hours": hours_list,
@@ -318,6 +437,12 @@ def fetch_or_load_daily_prices(
 def get_24h_price_vector(prices_payload: Dict, start_hour: int) -> np.ndarray:
     """Return a 24-hour rolling price vector (€/kWh) starting at `start_hour`."""
     all_24 = [float(h["price_eur_kwh"]) for h in prices_payload["hours"]]
+    return np.array([all_24[(start_hour + i) % 24] for i in range(24)], dtype=float)
+
+
+def get_24h_co2_vector(prices_payload: Dict, start_hour: int) -> np.ndarray:
+    """Return a 24-hour rolling CO2 intensity vector (gCO2/kWh) starting at `start_hour`."""
+    all_24 = [float(h.get("co2_g_kwh", 145.0)) for h in prices_payload["hours"]]
     return np.array([all_24[(start_hour + i) % 24] for i in range(24)], dtype=float)
 
 

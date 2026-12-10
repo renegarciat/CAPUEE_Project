@@ -87,3 +87,4 @@ data/*.db
 data/*.json
 electricity_prices.csv
 
+course_content/

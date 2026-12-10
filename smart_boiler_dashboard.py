@@ -5,7 +5,7 @@ Preserves the dark-mode SVG/CSS dashboard design while feeding LIVE measurements
   - data/telemetry_log.csv   (5-second ESP32 telemetry & step costs from main_loop.py)
   - data/prices_today.json   (24-hour Spanish PVPC / REE electricity prices)
   - data/history.db          (detected hot-water draws from Edge-AI SQLite store)
-  - data/state_override.json (interactive Auto / 30-min Boost / Holiday Away controls)
+  - data/state_override.json (interactive Auto / Holiday Away controls)
 
 Runs in TWO modes:
   1) Native Streamlit:   streamlit run smart_boiler_dashboard.py
@@ -36,53 +36,42 @@ OVERRIDE_PATH = os.path.join(DATA_DIR, "state_override.json")
 # BACKEND DATA ADAPTERS (CSV + SQLite + REE JSON + Override State)
 # =============================================================================
 def read_override_state() -> Dict:
-    now = datetime.now()
     if not os.path.exists(OVERRIDE_PATH):
-        return {"away_mode": False, "boost_active": False, "boost_until": None, "manual_relay": None, "label": "Auto mode"}
+        return {"away_mode": False, "manual_relay": None, "label": "Auto mode"}
     try:
         with open(OVERRIDE_PATH, "r", encoding="utf-8") as f:
             raw = json.load(f)
         away = bool(raw.get("away_mode", False))
-        boost_until_str = raw.get("boost_until")
-        boost_active = False
-        if boost_until_str:
-            boost_active = now < datetime.fromisoformat(boost_until_str)
         manual_relay = raw.get("manual_relay")
         if manual_relay == "H":
             label = "Force ON (/go)"
         elif manual_relay == "L":
             label = "Force OFF (/stop)"
-        elif boost_active:
-            label = "Manual boost (30m)"
         elif away:
             label = "Away / Holiday"
         else:
             label = "Auto mode"
         return {
             "away_mode": away,
-            "boost_active": boost_active,
-            "boost_until": boost_until_str if boost_active else None,
             "manual_relay": manual_relay if manual_relay in ("H", "L") else None,
             "label": label,
         }
     except Exception:
-        return {"away_mode": False, "boost_active": False, "boost_until": None, "manual_relay": None, "label": "Auto mode"}
+        return {"away_mode": False, "manual_relay": None, "label": "Auto mode"}
 
 
 def write_override_state(mode: str) -> Dict:
-    """mode in {'auto', 'boost', 'away', 'force_on', 'force_off'}"""
+    """mode in {'auto', 'away', 'force_on', 'force_off'}"""
     os.makedirs(DATA_DIR, exist_ok=True)
     now = datetime.now()
-    if mode == "boost":
-        payload = {"away_mode": False, "boost_until": (now + timedelta(minutes=30)).isoformat(), "manual_relay": None}
-    elif mode == "away":
-        payload = {"away_mode": True, "boost_until": None, "manual_relay": None}
+    if mode == "away":
+        payload = {"away_mode": True, "manual_relay": None, "updated_at": now.isoformat(), "source": "dashboard"}
     elif mode == "force_on":
-        payload = {"away_mode": False, "boost_until": None, "manual_relay": "H"}
+        payload = {"away_mode": False, "manual_relay": "H", "updated_at": now.isoformat(), "source": "dashboard"}
     elif mode == "force_off":
-        payload = {"away_mode": False, "boost_until": None, "manual_relay": "L"}
+        payload = {"away_mode": False, "manual_relay": "L", "updated_at": now.isoformat(), "source": "dashboard"}
     else:
-        payload = {"away_mode": False, "boost_until": None, "manual_relay": None}
+        payload = {"away_mode": False, "manual_relay": None, "updated_at": now.isoformat(), "source": "dashboard"}
     with open(OVERRIDE_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
     return read_override_state()
@@ -378,7 +367,6 @@ header .sub{color:#c3d8e9;margin:0}
 select,button{font:inherit;border:1px solid #38516b;border-radius:10px;padding:9px 12px;background:#142337;color:#e8f1fb}
 button{cursor:pointer;font-weight:700}
 button.active{background:#087cbd;border-color:#159bdc;color:#fff}
-button.boost-active{background:#0f766e;border-color:#19c995;color:#fff}
 .grid{display:grid;gap:16px}
 .kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
 .card{
@@ -458,7 +446,6 @@ button.boost-active{background:#0f766e;border-color:#19c995;color:#fff}
       <option value="week">Last 7 days</option>
       <option value="month">Last 30 days</option>
     </select>
-    <button id="boostBtn">Boost 30m</button>
     <button id="modeBtn" class="active">Auto mode</button>
   </div>
 </header>
@@ -679,8 +666,6 @@ function renderState(st){
   // Update header buttons
   $("modeBtn").textContent = st.override.away_mode ? "Away mode" : "Auto mode";
   $("modeBtn").className = st.override.away_mode ? "" : "active";
-  $("boostBtn").className = st.override.boost_active ? "boost-active" : "";
-  $("boostBtn").textContent = st.override.boost_active ? "Boost ACTIVE" : "Boost 30m";
 
   drawCombo(st.prices_24h, st.power_24h_kw, st.tiers_24h);
   drawWater(st.water_24h_l, st.tiers_24h);
@@ -708,7 +693,6 @@ async function sendOverride(mode){
 }
 
 $("period").addEventListener("change", ()=>fetchLive());
-$("boostBtn").addEventListener("click", ()=>sendOverride(STATE.override.boost_active ? "auto" : "boost"));
 $("modeBtn").addEventListener("click", ()=>sendOverride(STATE.override.away_mode ? "auto" : "away"));
 
 renderState(STATE);
@@ -738,9 +722,6 @@ def run_streamlit_app() -> None:
     with st.sidebar:
         st.header("Smart Boiler Controls")
         period = st.selectbox("Reporting Period", ["today", "week", "month"], index=0)
-        if st.button("Shower Now (30-min Boost)", type="primary"):
-            write_override_state("boost")
-            st.success("30-min Manual Boost sent to main_loop.py")
         if st.button("Holiday / Away Mode"):
             write_override_state("away")
             st.info("Away Mode sent to main_loop.py")
