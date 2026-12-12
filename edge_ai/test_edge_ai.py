@@ -81,6 +81,77 @@ class TestEdgeAIPackage(unittest.TestCase):
             self.assertGreaterEqual(plan.t_trajectory_c[14], 68.0)
             engine.close()
 
+    def test_online_twin_calibration_and_habit_retraining_from_db(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = os.path.join(tmpdir, "history.db")
+            engine = EdgeAIEngine(plant=KETTLE_PROTOTYPE, db_path=db_path)
+
+            # Simulate 25 observed hours of heating and cooling separated by a 2-day unplugged gap
+            t_water = 55.0
+            t0 = datetime(2026, 11, 20, 0, 0, 0)
+            for h in range(25):
+                base_ts = t0 + timedelta(hours=h) + (timedelta(days=2) if h >= 12 else timedelta(0))
+                for step in range(8):
+                    ts = base_ts + timedelta(seconds=30 * step)
+                    relay = 1 if t_water < 65.0 else 0
+                    i_rms = (KETTLE_PROTOTYPE.heater_power_w / 230.0) if relay == 1 else 0.0
+                    engine.ingest_esp32_frame(ts, t_water, i_rms, relay, 0.12)
+                    t_water = engine.twin.step_temperature(t_water, relay, dt_s=30.0)
+
+            params = engine.update_thermal_twin_from_db()
+            self.assertGreater(params.r_th_k_per_w, 0.0)
+            self.assertGreater(params.c_th_j_per_k, 0.0)
+            self.assertLess(params.fit_rmse_c, 0.5)
+
+            stats = engine.train_habit_model_from_db()
+            self.assertEqual(stats["trained"], 1.0)
+            self.assertEqual(stats["samples"], 25.0)
+            self.assertTrue(engine.forecaster.is_trained)
+            engine.close()
+
+    def test_draw_detector_no_false_positives_on_relay_switches(self):
+        from edge_ai.draw_detector import SensorlessDrawDetector
+        from edge_ai.thermal_twin import ThermalTwin1R1C
+
+        # 1. Pure kettle thermostat cycling with zero showers must produce 0 false draws
+        det = SensorlessDrawDetector(KETTLE_PROTOTYPE)
+        twin = ThermalTwin1R1C(KETTLE_PROTOTYPE)
+        t_water = 75.0
+        ts = datetime(2026, 12, 11, 18, 0, 0)
+        u = 0
+        false_events = []
+        for _ in range(150):
+            if t_water <= 71.0:
+                u = 1
+            elif t_water >= 77.0:
+                u = 0
+            ev = det.update(ts, t_water, u)
+            if ev is not None:
+                false_events.append(ev)
+            t_water = twin.step_temperature(t_water, u, 5.0)
+            ts += timedelta(seconds=5)
+        self.assertEqual(len(false_events), 0)
+
+        # 2. A real 40-second shower during cycling must still be detected cleanly
+        det2 = SensorlessDrawDetector(KETTLE_PROTOTYPE)
+        t_water = 75.0
+        ts = datetime(2026, 12, 11, 18, 0, 0)
+        u = 0
+        real_events = []
+        for k in range(150):
+            if t_water <= 71.0:
+                u = 1
+            elif t_water >= 77.0:
+                u = 0
+            ev = det2.update(ts, t_water, u)
+            if ev is not None:
+                real_events.append(ev)
+            q_j = 5150.0 * 5.0 if 60 <= k < 68 else 0.0
+            t_water = twin.step_temperature(t_water, u, 5.0, q_draw_j=q_j)
+            ts += timedelta(seconds=5)
+        self.assertEqual(len(real_events), 1)
+        self.assertGreater(real_events[0].delta_t_c, 15.0)
+
 
 if __name__ == "__main__":
     unittest.main()

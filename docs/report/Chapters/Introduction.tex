@@ -1,0 +1,26 @@
+\chapter{Introduction}
+In this project we are implementing a control law based on the electricity prices, peak demands hours and temperature of the water inside the boiler. In order to keep the carbon footprint of the household as low as possible, the pre-heating occurs during the hours during the daily peak of renewable energy production. \newline
+The aim is to avoid unnecessary heating during expensive periods and make use of cheaper periods where possible while minimizing the $CO_2$ emissions. \newline
+We used the study \cite{hotwater_demand} to obtain data about the hot-water demand. 
+
+
+
+\section{System Logic and Data Integration}
+
+The core intelligence of the Smart Water Boiler relies on the continuous interaction between three external data streams: domestic hot water demand profiles, hourly electricity market prices, and real-time grid carbon intensity. Rather than operating purely reactively based on a static thermostat, the control algorithm cross-references these variables to decouple water heating from immediate consumption.
+
+First, baseline household demand is modeled using standard hourly consumption profiles derived from empirical domestic hot water studies \cite{dhw_study}. This provides the system with a predictive baseline of when peak thermal energy is required—typically concentrated during morning and evening hours—allowing the controller to calculate the minimum thermal energy that must be stored in advance to guarantee user comfort.
+
+Second, this demand forecast is evaluated against day-ahead hourly electricity prices retrieved from the Iberian Energy Market Operator (OMIE) \cite{omie_prices} and real-time carbon intensity signals (measured in $\text{gCO}_2\text{eq/kWh}$) for the Spanish electrical grid provided by Electricity Maps \cite{electricity_maps}. In Spain, high solar photovoltaic generation during the middle of the day frequently drives both wholesale electricity prices and grid carbon emissions to their daily minimums. 
+
+The decision-making logic exploits this synergy by shifting the boiler's heating cycles away from expensive, carbon-intensive peak demand hours and concentrating energy draw during these midday windows. Specifically, the algorithm dynamically schedules heating ahead of expected usage spikes whenever price and $\text{CO}_2$ thresholds are favorable, using the water tank as a thermal battery. Meanwhile, real-time carbon intensity and price metrics are continuously streamed to the user dashboard, providing transparent feedback on both economic savings and environmental impact alongside automated control actions.
+
+
+
+
+
+
+
+
+\textit{This report describes the analysis of data gathered to understand the use of hot water in domestic dwellings. In the \ref{demands} it is possible to observe the analysis of data on hot water consumption collected in approximately 120 houses.}
+

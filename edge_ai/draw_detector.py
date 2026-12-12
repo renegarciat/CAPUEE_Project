@@ -48,6 +48,7 @@ class SensorlessDrawDetector:
         self._prev_temp: Optional[float] = None
         self._prev_relay: Optional[int] = None
         self._ema_temp: Optional[float] = None
+        self._ema_expected_rate: float = 0.0
 
         # Active draw event accumulator
         self._in_draw: bool = False
@@ -75,11 +76,21 @@ class SensorlessDrawDetector:
             self._prev_temp = t_water_c
             self._prev_relay = relay_state
             self._prev_ts = timestamp
+            self._ema_expected_rate = 0.0
             return None
 
         dt_s = (timestamp - self._prev_ts).total_seconds()
         if dt_s <= 0.5:
             return None
+        if dt_s > 300.0:
+            # Reset filter state across disconnected session gaps
+            completed = self.flush()
+            self._ema_temp = t_water_c
+            self._prev_temp = t_water_c
+            self._prev_relay = relay_state
+            self._prev_ts = timestamp
+            self._ema_expected_rate = 0.0
+            return completed
 
         # Use the relay state that was active during the interval (prev_relay)
         active_relay = self._prev_relay if self._prev_relay is not None else relay_state
@@ -89,18 +100,23 @@ class SensorlessDrawDetector:
         dt_min = dt_s / 60.0
         observed_rate_c_per_min = (t_smooth - self._prev_temp) / dt_min
 
-        # Expected rate based on active relay state over the elapsed interval
+        # Expected rate based on active relay state, filtered with the exact same EMA
+        # so relay 0 <-> 1 transitions ramp identically to observed_rate_c_per_min
         standby_rate = self._standby_rate_c_per_min(self._prev_temp)
         if active_relay == 0:
-            expected_rate = standby_rate
+            raw_expected_rate = standby_rate
         else:
             heat_rate_c_per_min = (self.plant.heater_power_w / self.c_th) * 60.0
-            expected_rate = standby_rate + heat_rate_c_per_min
+            raw_expected_rate = standby_rate + heat_rate_c_per_min
 
-        # Ignore single-tick EMA lag right after relay switches 0 -> 1
-        relay_just_turned_on = (self._prev_relay == 0 and relay_state == 1)
+        expected_rate = (
+            self.ema_alpha * raw_expected_rate
+            + (1.0 - self.ema_alpha) * self._ema_expected_rate
+        )
+        self._ema_expected_rate = expected_rate
+
         residual_c_per_min = observed_rate_c_per_min - expected_rate
-        is_anomalous_drop = (not relay_just_turned_on) and (residual_c_per_min < -self.plant.draw_residual_thresh_c_per_min)
+        is_anomalous_drop = residual_c_per_min < -self.plant.draw_residual_thresh_c_per_min
 
         completed_event: Optional[DrawEvent] = None
 

@@ -1,0 +1,61 @@
+%\documentclass{report}
+\documentclass[12pt,a4paper,openright]{extreport}
+\usepackage{amsmath}
+\usepackage{xcolor,booktabs,tabularx,tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\providecommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\usepackage{url}
+\usepackage{hyperref}
+
+\makeatletter
+\newcommand{\putindeepbox}[2][0.7\baselineskip]{{%
+    \setbox0=\hbox{#2}%
+    \setbox0=\vbox{\noindent\hsize=\wd0\unhbox0}
+    \@tempdima=\dp0
+    \advance\@tempdima by \ht0
+    \advance\@tempdima by -#1\relax
+    \dp0=\@tempdima
+    \ht0=#1\relax
+    \box0
+}}
+\makeatother
+
+\begin{document}
+
+\title{Smart Water Boiler}
+\author{René García, Amanda Li, Jona Marlene Krämer, Elena Zuccato}
+\date{26/11/2026}
+
+\maketitle
+
+\setcounter{page}{1}
+
+% Uncomment the sections below to include table of contents, list of fugures and list of tables
+
+\tableofcontents
+\addcontentsline{toc}{chapter}{\contentsname}
+%\listoffigures
+%\addcontentsline{toc}{chapter}{\listfigurename}
+%\listoftables
+%\addcontentsline{toc}{chapter}{\listtablename}
+
+% Add as many includes as chapters required
+\include{Chapters/Abstract}
+\include{Chapters/Introduction}
+\include{Chapters/Description}
+\include{Chapters/Hardware}
+\include{Chapters/Software}
+\include{Chapters/TestValidation}
+\include{Chapters/Results}
+\include{Chapters/Conclusion}
+%\include{Chapters/Bibliography}
+\include{Chapters/Appendix}
+
+
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{bibliography}
+\end{document}

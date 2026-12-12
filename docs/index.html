@@ -1,0 +1,3060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Thermal Storage: Interactive System Explorable</title>
+  <style>
+    :root {
+      --bg: #2f3744;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #d8e1eb;
+      --text: #0f172a;
+      --muted: #475569;
+      --blue: #1f77b4;
+      --orange: #e67e22;
+      --green: #2ca02c;
+      --red: #d62728;
+      --soft-blue: #eff6ff;
+      --soft-orange: #fff7ed;
+      --soft-green: #f0fdf4;
+      --soft-red: #fef2f2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 28px 18px 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.85rem;
+      font-weight: 750;
+      letter-spacing: -0.025em;
+      color: #f8fafc;
+    }
+
+    .lead {
+      margin: 0;
+      font-size: 1rem;
+      color: #cbd5e1;
+      max-width: 780px;
+    }
+
+    /* Compact Control Bar */
+    .controls-card {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    }
+
+    .controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-alt);
+      padding: 3px;
+      border-radius: 9px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    .top-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.84rem;
+    }
+
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .chk-label input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--blue);
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover { background: var(--surface-alt); }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .sliders-grid { grid-template-columns: repeat(2, 1fr); }
+      .controls-card { position: static; }
+    }
+
+    .slider-item label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .slider-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* Stage Sections */
+    .stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.20);
+    }
+
+    .stage-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .stage-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: #ffffff;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .stage h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .stage-intro {
+      margin: 0 0 16px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .flow-arrow {
+      text-align: center;
+      color: #cbd5e1;
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 2px 0 14px;
+      user-select: none;
+    }
+
+    /* Stage 1: Hardware -> Stored Table */
+    .measure-grid {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 820px) {
+      .measure-grid { grid-template-columns: 1fr; }
+    }
+
+    .sensor-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .frame-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 9px 12px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .frame-pill .t-col { color: #60a5fa; }
+    .frame-pill .i-col { color: #fbbf24; }
+    .frame-pill .u-col { color: #4ade80; }
+
+    .var-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .var-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .var-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+
+    .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      background: var(--surface-alt);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--text);
+    }
+
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .table-caption {
+      background: var(--surface-alt);
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 7px 10px;
+      text-align: right;
+      border-top: 1px solid var(--border);
+    }
+
+    .data-table th:first-child,
+    .data-table td:first-child { text-align: left; }
+
+    .data-table th {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: #ffffff;
+      border-top: 0;
+    }
+
+    .data-table tbody tr {
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .data-table tbody tr:hover { background: #f8fafc; }
+    .data-table tbody tr.row-k { background: var(--soft-blue); font-weight: 700; }
+    .data-table tbody tr.row-k1 { background: #dbeafe; font-weight: 700; }
+    .data-table tbody tr.row-shower { background: var(--soft-red); color: #991b1b; }
+
+    /* Pair Inspector Callout */
+    .pair-bar {
+      margin-top: 14px;
+      background: var(--soft-blue);
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.85rem;
+      color: #1e3a8a;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* Canvas + Legends */
+    canvas {
+      display: block;
+      width: 100%;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 8px;
+      font-size: 0.81rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sw-line {
+      width: 16px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .sw-box {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    /* Stage 3: Math + Scatter */
+    .eq-banner {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .eq-main {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-size: 1.18rem;
+      margin-bottom: 4px;
+    }
+
+    .eq-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 760px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .plot-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin: 0 0 6px;
+      color: var(--text);
+    }
+
+    /* Stage 4: Update Pipeline */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .pipeline { grid-template-columns: 1fr; }
+    }
+
+    .pipe-step {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+    }
+
+    .pipe-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .pipe-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.94rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .pipe-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+
+    .compare-table th,
+    .compare-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .compare-table th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+
+    .status-banner {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.87rem;
+      border: 1px solid var(--border);
+      background: var(--soft-green);
+      color: #14532d;
+    }
+
+    .status-banner.warn {
+      background: var(--soft-orange);
+      border-color: #fed7aa;
+      color: #7c2d12;
+    }
+
+    .status-banner.danger {
+      background: var(--soft-red);
+      border-color: #fecaca;
+      color: #7f1d1d;
+    }
+
+    /* Stage 5: Sensorless Draw Detection */
+    .draw-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 780px) {
+      .draw-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .draw-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+    }
+
+    .draw-card.active-draw {
+      background: var(--soft-red);
+      border-color: #fecaca;
+    }
+
+    .draw-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .draw-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      margin-top: 3px;
+      color: var(--text);
+    }
+
+    .draw-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .residual-bar {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.84rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .residual-bar.flagged {
+      background: var(--soft-red);
+      border-color: #fecaca;
+      color: #7f1d1d;
+    }
+
+    /* Stage 6: Behavioral Demand Forecasting */
+    .stage6-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .stage6-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.83rem;
+    }
+
+    .routine-select {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .blend-meter {
+      height: 8px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .blend-fill {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.15s;
+    }
+
+    /* Hero Navigation Pills & External Link */
+    .stage-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 14px;
+    }
+
+    .nav-pill {
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 5px 11px;
+      border-radius: 999px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-pill:hover {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .nav-pill.accent {
+      background: #1f77b4;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+
+    .nav-pill.accent:hover {
+      background: #2563eb;
+    }
+
+    .inline-link-btn {
+      margin-left: auto;
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--blue);
+      background: var(--soft-blue);
+      border: 1px solid #bfdbfe;
+      padding: 5px 11px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    .inline-link-btn:hover {
+      background: #dbeafe;
+    }
+
+    .stage {
+      scroll-margin-top: 140px;
+    }
+
+    footer {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      color: #cbd5e1;
+      font-size: 0.84rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    footer a {
+      color: #93c5fd;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header id="top">
+      <h1>Smart Thermal Storage: Interactive System Explorable</h1>
+      <p class="lead">
+        An end-to-end walkthrough of how we turn a domestic electric water heater into a price-aware thermal battery,
+        validated on a 1.7 L benchtop kettle: from 5-second ESP32 sensor frames to online 1R1C calibration,
+        sensorless shower detection, habit forecasting, and 24-hour Bellman Dynamic Programming optimization.
+      </p>
+      <nav class="stage-nav" aria-label="Pipeline stages">
+        <a class="nav-pill" href="#stage1">1. Sensors &amp; Storage</a>
+        <a class="nav-pill" href="#stage2">2. Slopes &amp; Filtering</a>
+        <a class="nav-pill" href="#stage3">3. OLS Fit</a>
+        <a class="nav-pill" href="#stage4">4. Model Update</a>
+        <a class="nav-pill" href="#stage5">5. Draw Detection</a>
+        <a class="nav-pill" href="#stage6">6. Habit Forecast</a>
+        <a class="nav-pill" href="#stage7">7. 24h Bellman MPC</a>
+      </nav>
+    </header>
+
+    <!-- Compact Top Controls -->
+    <div class="controls-card">
+      <div class="controls-top">
+        <div class="seg-group">
+          <button id="btnKettle" class="seg-btn active" type="button">1.7 L Kettle Prototype</button>
+          <button id="btnBoiler" class="seg-btn" type="button">80 L Domestic Boiler</button>
+        </div>
+        <div class="top-toggles">
+          <label class="chk-label">
+            <input id="chkShower" type="checkbox" checked />
+            Include shower draw
+          </label>
+          <label class="chk-label">
+            <input id="chkFilter" type="checkbox" checked />
+            Filter shower outliers
+          </label>
+          <button id="btnNoise" class="mini-btn" type="button">New Noise</button>
+          <button id="btnReset" class="mini-btn" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="sliders-grid">
+        <div class="slider-item">
+          <label>True Volume <em>V</em> <span id="valVol" class="slider-val">1.70 L</span></label>
+          <input id="slVol" type="range" min="1.0" max="2.5" step="0.05" value="1.70" />
+        </div>
+        <div class="slider-item">
+          <label>True Insulation <em>R<sub>th</sub></em> <span id="valRth" class="slider-val">0.35 K/W</span></label>
+          <input id="slRth" type="range" min="0.15" max="0.70" step="0.01" value="0.35" />
+        </div>
+        <div class="slider-item">
+          <label>Actual Room <em>T<sub>amb</sub></em> <span id="valTamb" class="slider-val">21.0 °C</span></label>
+          <input id="slTamb" type="range" min="10" max="32" step="0.5" value="21.0" />
+        </div>
+        <div class="slider-item">
+          <label>Sensor Noise <em>&sigma;<sub>T</sub></em> <span id="valNoise" class="slider-val">0.05 °C</span></label>
+          <input id="slNoise" type="range" min="0.00" max="0.25" step="0.01" value="0.05" />
+        </div>
+      </div>
+    </div>
+
+    <!-- STAGE 1 -->
+    <section id="stage1" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">1</span>
+        <h2>What We Measure and What We Store</h2>
+      </div>
+      <p class="stage-intro">
+        The ESP32 does not run any math for the thermal model. Every 5 seconds it reads the temperature probe (LM35)
+        and current probe (SCT-013), sends one short line over USB, and Python computes electrical power and stores
+        each row in our local <span class="code-tag">telemetry</span> SQLite table.
+      </p>
+
+      <div class="measure-grid">
+        <div class="sensor-box">
+          <div>
+            <div style="font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 6px;">
+              RAW USB SERIAL FRAME (EVERY 5 s)
+            </div>
+            <div id="rawFrame" class="frame-pill">
+              <span class="t-col">74.82</span>;<span class="i-col">8.70</span>;<span class="u-col">1</span>
+            </div>
+          </div>
+
+          <ul class="var-list">
+            <li><span><span class="code-tag">t_water_c</span> Measured water temp</span><strong class="mono">LM35 + ADC</strong></li>
+            <li><span><span class="code-tag">i_rms_a</span> Measured AC current</span><strong class="mono">SCT-013</strong></li>
+            <li><span><span class="code-tag">power_w</span> Computed <span class="mono">230 * i_rms_a</span></span><strong class="mono">0 or ~2000 W</strong></li>
+            <li><span><span class="code-tag">relay_state</span> Heater ON/OFF</span><strong class="mono">1 or 0</strong></li>
+            <li><span><span class="code-tag">t_ambient_c</span> Assumed constant</span><strong id="lblTambConst" class="mono">21.0 °C</strong></li>
+          </ul>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-caption">
+            <span>Sample of Stored Rows in <code>history.db</code> (click any row to inspect pair <em>k &rarr; k+1</em>)</span>
+            <span id="tblWindowTag" class="mono">dt = 5 s</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Row <em>k</em></th>
+                <th>timestamp</th>
+                <th>t_water_c</th>
+                <th>i_rms_a</th>
+                <th>power_w</th>
+                <th>relay</th>
+              </tr>
+            </thead>
+            <tbody id="storedTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="pairInspector" class="pair-bar"></div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 2 -->
+    <section id="stage2" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">2</span>
+        <h2>From Stored Rows to Temperature Slopes (and Removing Shower Drops)</h2>
+      </div>
+      <p class="stage-intro">
+        Every hour, we pull up to the last 5,000 stored rows and turn each consecutive pair
+        (<em>k</em>, <em>k+1</em>) into a measured heating or cooling slope
+        (<em>T<sub>k+1</sub> &minus; T<sub>k</sub></em>) / &Delta;<em>t<sub>k</sub></em>.
+        We drop session gaps longer than 5 minutes (&Delta;<em>t<sub>k</sub></em> &gt; 300 s), and we remove sharp
+        negative drops caused by showers because cold tap water breaks the no-draw energy balance.
+      </p>
+
+      <canvas id="cvTimeline" height="250"></canvas>
+      <div class="legend">
+        <span class="legend-item"><span class="sw-line" style="background: var(--blue);"></span>Stored <em>T<sub>water</sub>(t)</em></span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--green); border-top: 2px dashed var(--green); height: 0;"></span>Updated 1R1C Model</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.22); border: 1px solid var(--orange);"></span>Heater ON (~2,000 W)</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(214, 39, 40, 0.22); border: 1px solid var(--red);"></span>Shower Draw (Filtered Out)</span>
+        <span class="legend-item"><span class="sw-box" style="background: #0f172a; border-radius: 50%;"></span>Selected Pair (click or hover chart)</span>
+      </div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 3 -->
+    <section id="stage3" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">3</span>
+        <h2>Fitting (<em>a</em>, <em>b</em>) by Ordinary Least Squares</h2>
+      </div>
+      <p class="stage-intro">
+        With no shower draw, the 1R1C physics equation is a straight linear relation in two unknowns,
+        <em>a</em> and <em>b</em>. Ordinary least squares fits both constants simultaneously across every valid
+        ON and OFF pair in under 1 millisecond.
+      </p>
+
+      <div class="eq-banner">
+        <div class="eq-main">
+          (<em>T<sub>k+1</sub> &minus; T<sub>k</sub></em>) / &Delta;<em>t<sub>k</sub></em>
+          &nbsp;=&nbsp;
+          <span style="color: var(--orange); font-weight: 700;"><em>a</em></span> &middot; <em>P<sub>elec,k</sub></em>
+          &nbsp;&minus;&nbsp;
+          <span style="color: var(--blue); font-weight: 700;"><em>b</em></span> &middot; (<em>T<sub>k</sub> &minus; T<sub>amb</sub></em>)
+        </div>
+        <div class="eq-note">
+          Heater-OFF pairs (<em>P<sub>k</sub></em> = 0) pin down the cooling rate
+          <strong><em>b</em> = 1 / (<em>R<sub>th</sub> C<sub>th</sub></em>)</strong>.
+          Heater-ON pairs (<em>P<sub>k</sub></em> &approx; 2,000 W) pin down the thermal mass inverse
+          <strong><em>a</em> = 1 / <em>C<sub>th</sub></em></strong>.
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div class="plot-title">Heater OFF pairs (<em>P<sub>k</sub></em> = 0 W) &rarr; Cooling slope gives <em>&minus;b</em></div>
+          <canvas id="cvOff" height="235"></canvas>
+        </div>
+        <div>
+          <div class="plot-title">Heater ON pairs (<em>P<sub>k</sub></em> &approx; 2,000 W) &rarr; Heating height gives <em>a &middot; P</em></div>
+          <canvas id="cvOn" height="235"></canvas>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="sw-box" style="background: rgba(31, 119, 180, 0.65); border-radius: 50%;"></span>Valid OFF pair</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.72); border-radius: 50%;"></span>Valid ON pair</span>
+        <span class="legend-item"><span class="sw-box" style="background: var(--red);"></span>Filtered shower outlier</span>
+        <span class="legend-item"><span class="sw-line" style="background: #0f172a;"></span>Best-fit OLS line</span>
+      </div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 4 -->
+    <section id="stage4" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">4</span>
+        <h2>Updating the Live Model Safely</h2>
+      </div>
+      <p class="stage-intro">
+        Before overwriting the active parameters used by the Draw Detector and the 24-hour MPC Scheduler,
+        we convert (<em>a, b</em>) back into physical units, clamp them inside a safe range around the nominal
+        tank size, and blend 85% of the new fit with 15% of the previous value so one noisy hour cannot destabilize control.
+      </p>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <div class="pipe-label">1. Convert (a, b) to Physics</div>
+          <div id="pipeRaw" class="pipe-val">-</div>
+          <div class="pipe-desc"><em>C<sub>raw</sub> = 1/a</em> and <em>R<sub>raw</sub> = a/b</em> directly from OLS.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">2. Apply Safety Clamp</div>
+          <div id="pipeClamp" class="pipe-val">-</div>
+          <div class="pipe-desc">Keeps <em>C<sub>th</sub></em> in [0.35x, 3.0x] and <em>R<sub>th</sub></em> in [0.25x, 4.0x] of nominal.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">3. Smooth Blend (85% / 15%)</div>
+          <div id="pipeBlend" class="pipe-val">-</div>
+          <div class="pipe-desc">Final values saved to <code>thermal_params</code> and sent to MPC + Draw Detector.</div>
+        </div>
+      </div>
+
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Physical Parameter</th>
+            <th>Initial Preset (Datasheet)</th>
+            <th>True Physical Tank</th>
+            <th>Updated After 1 Fit</th>
+            <th>Error vs. True</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Thermal Capacitance (<em>C<sub>th</sub></em>)</strong></td>
+            <td id="tCInit" class="mono">-</td>
+            <td id="tCTrue" class="mono">-</td>
+            <td id="tCFinal" class="mono" style="font-weight: 700;">-</td>
+            <td id="tCErr" class="mono">-</td>
+          </tr>
+          <tr>
+            <td><strong>Thermal Resistance (<em>R<sub>th</sub></em>)</strong></td>
+            <td id="tRInit" class="mono">-</td>
+            <td id="tRTrue" class="mono">-</td>
+            <td id="tRFinal" class="mono" style="font-weight: 700;">-</td>
+            <td id="tRErr" class="mono">-</td>
+          </tr>
+          <tr>
+            <td><strong>Cooling Time Constant (<em>&tau; = R<sub>th</sub> C<sub>th</sub></em>)</strong></td>
+            <td id="tTauInit" class="mono">-</td>
+            <td id="tTauTrue" class="mono">-</td>
+            <td id="tTauFinal" class="mono" style="font-weight: 700;">-</td>
+            <td id="tTauErr" class="mono">-</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div id="statusBanner" class="status-banner"></div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 5 -->
+    <section id="stage5" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">5</span>
+        <h2>Sensorless Draw Detection (Using the Calibrated Model Live)</h2>
+      </div>
+      <p class="stage-intro">
+        Once we know <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em>, we do not need a plumbing flow meter to tell
+        when someone opens the hot-water tap. On every incoming 5-second frame, we lightly smooth the measured temperature
+        (EMA with &alpha; = 0.35), compute the observed slope, and subtract the slope our calibrated 1R1C model expects
+        for the active relay state.
+      </p>
+
+      <div class="eq-banner">
+        <div class="eq-main">
+          <em>r<sub>k</sub></em>
+          &nbsp;=&nbsp;
+          (<em>dT/dt</em>)<sub>obs</sub>
+          &nbsp;&minus;&nbsp;
+          <span style="color: var(--blue); font-weight: 700;">(<em>dT/dt</em>)<sub>expected</sub></span>
+          &nbsp;&nbsp;where&nbsp;&nbsp;
+          (<em>dT/dt</em>)<sub>expected</sub> = (<em>P<sub>heater</sub> u<sub>k</sub></em>) / <em>C<sub>th</sub></em>
+          &minus; (<em>T<sub>k</sub> &minus; T<sub>amb</sub></em>) / (<em>R<sub>th</sub> C<sub>th</sub></em>)
+        </div>
+        <div class="eq-note">
+          Normal heating and normal standby cooling both stay near <strong><em>r<sub>k</sub></em> &approx; 0</strong>.
+          An open tap drops <em>r<sub>k</sub></em> sharply below the negative threshold, so we integrate
+          <strong>&Delta;<em>T<sub>draw</sub></em> = &Sigma;(&minus;<em>r<sub>k</sub></em>)&Delta;<em>t<sub>k</sub></em></strong>
+          and log <strong><em>Q<sub>draw</sub></em> = <em>C<sub>th</sub></em> &middot; &Delta;<em>T<sub>draw</sub></em></strong>
+          into the <span class="code-tag">water_draws</span> table.
+        </div>
+      </div>
+
+      <canvas id="cvResidual" height="220"></canvas>
+      <div class="legend">
+        <span class="legend-item"><span class="sw-line" style="background: #7c3aed;"></span>Slope residual <em>r<sub>k</sub></em> (click or drag to inspect)</span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--red); border-top: 2px dashed var(--red); height: 0;"></span>Draw detection threshold</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(214, 39, 40, 0.22); border: 1px solid var(--red);"></span>Flagged hot-water draw event</span>
+      </div>
+
+      <div id="residualInspector" class="residual-bar"></div>
+
+      <div class="draw-grid">
+        <div id="dcDur" class="draw-card">
+          <div class="draw-label">duration_s</div>
+          <div id="valDrawDur" class="draw-val">-</div>
+          <div class="draw-sub">Active draw length</div>
+        </div>
+        <div id="dcDt" class="draw-card">
+          <div class="draw-label">delta_t_c</div>
+          <div id="valDrawDt" class="draw-val">-</div>
+          <div class="draw-sub">Integrated excess drop</div>
+        </div>
+        <div id="dcEnergy" class="draw-card">
+          <div class="draw-label">est_energy_kwh</div>
+          <div id="valDrawEnergy" class="draw-val">-</div>
+          <div class="draw-sub"><em>Q<sub>draw</sub> = C<sub>th</sub> &middot; &Delta;T</em></div>
+        </div>
+        <div id="dcVol" class="draw-card">
+          <div class="draw-label">est_liters</div>
+          <div id="valDrawLiters" class="draw-val">-</div>
+          <div class="draw-sub">Logged to <code>water_draws</code></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 6 -->
+    <section id="stage6" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">6</span>
+        <h2>Behavioral Demand Forecasting (Learning Your Shower Routine)</h2>
+      </div>
+      <p class="stage-intro">
+        Every shower logged in <span class="code-tag">water_draws</span> labels that hour as <strong>1</strong>
+        (hot water used), while quiet observed hours are labeled <strong>0</strong>. Every hour, once at least 24
+        observed hours exist, we fit an <em>L</em><sub>2</sub>-regularized logistic regression over cyclic
+        time-of-day features and blend it smoothly with a default residential prior during the first 7 days.
+      </p>
+
+      <div class="eq-banner">
+        <div class="eq-main">
+          <em>p<sub>ML</sub></em>(<em>h</em>) = &sigma;(<strong>w</strong><sup>&top;</sup><strong>x</strong><sub><em>h</em></sub>)
+          &nbsp;&nbsp;&rarr;&nbsp;&nbsp;
+          <span style="color: var(--green); font-weight: 700;"><em>p<sub>demand</sub></em>(<em>h</em>)</span>
+          = &alpha;&middot;<em>p<sub>ML</sub></em>(<em>h</em>) + (1 &minus; &alpha;)&middot;<em>p<sub>prior</sub></em>(<em>h</em>)
+        </div>
+        <div class="eq-note">
+          Confidence weight <strong>&alpha; = min(1, <em>d</em> / 7)</strong> ramps from 0% on Day 0 (pure prior)
+          to 100% by Day 7 (fully personal routine). Multiplying by the average logged draw energy gives
+          <strong><em>Q&#770;<sub>draw</sub></em>(<em>h</em>) = <em>p<sub>demand</sub></em>(<em>h</em>) &middot; <em>Q&#772;<sub>draw</sub></em></strong>.
+        </div>
+      </div>
+
+      <div class="stage6-bar">
+        <div class="stage6-group">
+          <div class="seg-group">
+            <button id="btnWeekday" class="seg-btn active" type="button">Weekday (Mon-Fri)</button>
+            <button id="btnWeekend" class="seg-btn" type="button">Weekend (Sat-Sun)</button>
+          </div>
+          <select id="selRoutine" class="routine-select" aria-label="Household routine">
+            <option value="student">Routine: Student / Night Owl (09:00 &amp; 22:00)</option>
+            <option value="commuter">Routine: Early Commuter (06:00 &amp; 19:00)</option>
+            <option value="midday">Routine: Midday Gym (13:00 &amp; 21:00)</option>
+          </select>
+        </div>
+
+        <div class="stage6-group" style="min-width: 240px; flex: 1; max-width: 310px;">
+          <div style="width: 100%;">
+            <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 0.81rem; margin-bottom: 3px;">
+              <span>Observed History (<em>d</em>)</span>
+              <span id="valDays" class="mono">5 days (&alpha; = 71%)</span>
+            </div>
+            <input id="slDays" type="range" min="0" max="14" step="1" value="5" />
+          </div>
+        </div>
+      </div>
+
+      <canvas id="cvHabit" height="240"></canvas>
+      <div class="legend">
+        <span class="legend-item"><span class="sw-box" style="background: rgba(31, 119, 180, 0.28); border: 1px solid var(--blue);"></span>Logged draw rate (from <code>water_draws</code>)</span>
+        <span class="legend-item"><span class="sw-line" style="background: #64748b; border-top: 2px dashed #64748b; height: 0;"></span>Default residential prior <em>p<sub>prior</sub>(h)</em></span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--orange);"></span>Learned ML model <em>p<sub>ML</sub>(h)</em></span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--green); height: 4px;"></span>Final forecast <em>p<sub>demand</sub>(h)</em> (click any hour)</span>
+      </div>
+
+      <div id="habitInspector" class="pair-bar" style="margin-top: 12px;"></div>
+
+      <div class="pipeline" style="margin-top: 14px; margin-bottom: 14px;">
+        <div class="pipe-step">
+          <div class="pipe-label">Step 1 &middot; Weighted Score (z = w<sup>T</sup>x<sub>h</sub>)</div>
+          <div id="algStep1Val" class="pipe-val">-</div>
+          <div class="pipe-desc">
+            Multiply each of the 19 clues below by its learned weight and add them up. Negative means unlikely; positive means likely.
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">Step 2 &middot; Squash to % (p<sub>ML</sub> = &sigma;(z))</div>
+          <div id="algStep2Val" class="pipe-val" style="color: var(--orange);">-</div>
+          <div class="pipe-desc">
+            The sigmoid <code>1 / (1 + e<sup>&minus;z</sup>)</code> turns any score into a probability from 0% to 100% (score 0 gives 50%).
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">Step 3 &middot; Blend With Default (p<sub>demand</sub>)</div>
+          <div id="algStep3Val" class="pipe-val" style="color: var(--green);">-</div>
+          <div class="blend-meter"><div id="habitAlphaFill" class="blend-fill" style="width: 71%;"></div></div>
+          <div id="algStep3Desc" class="pipe-desc" style="margin-top: 5px;">
+            Weighted average between your model (&alpha;) and the safe default prior (1 &minus; &alpha;). Reaches 100% personal by Day 7.
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-caption">
+          <span>Breakdown of the 19 Features in <strong>x<sub>h</sub></strong> for <strong id="featHourTitle">09:00 (Weekday)</strong></span>
+          <span id="featDotSummary" class="mono">z = w<sup>T</sup>x<sub>h</sub> &rarr; p<sub>ML</sub></span>
+        </div>
+        <table class="compare-table" style="font-size: 0.82rem;">
+          <thead>
+            <tr>
+              <th>Feature Group</th>
+              <th>Count</th>
+              <th>Live Values at Selected Hour</th>
+              <th>Why We Include It</th>
+            </tr>
+          </thead>
+          <tbody id="featTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 7 -->
+    <section id="stage7" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">7</span>
+        <h2>24-Hour Predictive Optimization (Bellman Dynamic Programming)</h2>
+      </div>
+      <p class="stage-intro">
+        Every hour, our scheduler combines the calibrated 1R1C tank parameters from Stage 4, the 24-hour shower
+        demand forecast from Stage 6, and Spain's hourly PVPC electricity price curve from Red El&eacute;ctrica (REE).
+        Because tank temperature is a single state variable discretized on a 1 &deg;C grid, backward Bellman Dynamic
+        Programming finds the exact global minimum cost schedule in milliseconds, then sends the active target
+        temperature back to the ESP32 relay loop (<code>'H'</code> or <code>'L'</code>).
+      </p>
+
+      <div class="eq-banner">
+        <div class="eq-main">
+          <em>V<sub>t</sub></em>(<em>T</em>) = min<sub><em>u<sub>t</sub></em> &isin; {0, 0.25, 0.5, 0.75, 1}</sub>
+          &Bigl\{\, <em>c<sub>grid</sub></em>(<em>t</em>)&middot;<em>E<sub>step</sub></em>&middot;<em>u<sub>t</sub></em>
+          + &lambda;&middot;<em>p<sub>demand</sub></em>(<em>t</em>)&middot;max(0, <em>T<sub>comfort</sub></em> &minus; <em>T&#772;<sub>t</sub></em>)<sup>2</sup>
+          + &phi;<sub>bounds</sub> + <em>V<sub>t+1</sub></em>(<em>T<sub>t+1</sub></em>) \,\Bigr\}
+        </div>
+        <div class="eq-note">
+          Balances cheaper earlier tariffs against standby heat loss automatically: pre-heats during solar or wind
+          valleys right before predicted showers, and coasts down to the eco floor when <em>p<sub>demand</sub>(t)</em> &approx; 0.
+        </div>
+      </div>
+
+      <div class="stage6-bar">
+        <div class="stage6-group">
+          <select id="selTariff" class="routine-select" aria-label="Electricity tariff profile">
+            <option value="solar">Tariff: Spanish PVPC (Midday Solar Valley)</option>
+            <option value="wind">Tariff: Windy Overnight Valley</option>
+            <option value="flat">Tariff: Flat Price (0.18 €/kWh)</option>
+          </select>
+        </div>
+        <div class="stage6-group">
+          <label class="chk-label">
+            <input id="chkAway" type="checkbox" />
+            Away / Holiday Mode
+          </label>
+          <label class="chk-label">
+            <input id="chkLegionella" type="checkbox" />
+            Weekly 70 &deg;C Legionella Cycle Due
+          </label>
+        </div>
+      </div>
+
+      <canvas id="cvMpcTemp" height="235"></canvas>
+      <div class="legend" style="margin-bottom: 12px;">
+        <span class="legend-item"><span class="sw-line" style="background: var(--blue); height: 3.5px;"></span>Optimal 24h temperature <em>T(t)</em></span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--green); border-top: 2px dashed var(--green); height: 0;"></span>Baseline constant thermostat</span>
+        <span class="legend-item"><span class="sw-line" style="background: #94a3b8; border-top: 2px dotted #94a3b8; height: 0;"></span>Eco-slumber floor</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(124, 58, 237, 0.16); border: 1px solid #7c3aed;"></span>Forecasted shower demand (Stage 6)</span>
+      </div>
+
+      <canvas id="cvMpcPrice" height="165"></canvas>
+      <div class="legend">
+        <span class="legend-item"><span class="sw-line" style="background: #0f172a; height: 2.5px;"></span>Hourly electricity price (€/kWh)</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.65); border: 1px solid var(--orange);"></span>Optimal heater duty cycle <em>u<sub>t</sub></em> (0 to 100%)</span>
+      </div>
+
+      <div id="mpcInspector" class="pair-bar" style="margin-top: 12px;"></div>
+
+      <div class="draw-grid">
+        <div class="draw-card">
+          <div class="draw-label">Dumb Thermostat (24h)</div>
+          <div id="mpcDumbCost" class="draw-val">-</div>
+          <div id="mpcDumbKwh" class="draw-sub">-</div>
+        </div>
+        <div class="draw-card" style="background: var(--soft-green); border-color: #bbf7d0;">
+          <div class="draw-label">Bellman DP MPC (24h)</div>
+          <div id="mpcOptCost" class="draw-val" style="color: #166534;">-</div>
+          <div id="mpcOptKwh" class="draw-sub">-</div>
+        </div>
+        <div class="draw-card" style="background: var(--soft-blue); border-color: #bfdbfe;">
+          <div class="draw-label">Estimated Cost Savings</div>
+          <div id="mpcSavings" class="draw-val" style="color: #1e40af;">-</div>
+          <div id="mpcSaveNote" class="draw-sub">Price shifting + eco-slumber</div>
+        </div>
+        <div class="draw-card">
+          <div class="draw-label">Closed-Loop Output</div>
+          <div id="mpcRelayCmd" class="draw-val">-</div>
+          <div id="mpcTargetOut" class="draw-sub">Sent to ESP32 over USB</div>
+        </div>
+      </div>
+
+      <div id="mpcPhysicsNote" class="status-banner" style="margin-top: 14px;"></div>
+    </section>
+
+    <footer>
+      <span><strong>Smart Thermal Storage</strong> &middot; UPC CAPUEE (Control and Automation for the Efficient Use of Energy)</span>
+      <span>
+        <a href="#top">Back to top &uarr;</a>
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    const WATER_CP = 4186.0;
+    const BLEND_PRIOR = 0.15;
+
+    const PRESETS = {
+      kettle: {
+        volInit: 1.70, volMin: 1.0, volMax: 2.5, volStep: 0.05,
+        rthInit: 0.35, rthMin: 0.15, rthMax: 0.70, rthStep: 0.01,
+        tambModel: 21.0, tinlet: 18.0, heaterW: 2000.0,
+        tStart: 75.0, tLow: 71.0, tHigh: 77.0,
+        tMinEco: 45.0, tComfort: 65.0, tMaxSafe: 92.0, legTemp: 90.0,
+        dtS: 5.0, totalSteps: 240,
+        showerStart: 112, showerLen: 8, showerW: 5150.0,
+        drawThreshCPerMin: 1.5, minEventDeltaT: 0.8,
+        timeUnit: "min", timeDiv: 60.0, tauUnit: "min", tauDiv: 60.0,
+      },
+      boiler: {
+        volInit: 80.0, volMin: 50.0, volMax: 120.0, volStep: 2.0,
+        rthInit: 0.65, rthMin: 0.30, rthMax: 1.20, rthStep: 0.02,
+        tambModel: 20.0, tinlet: 15.0, heaterW: 2000.0,
+        tStart: 60.0, tLow: 56.0, tHigh: 63.0,
+        tMinEco: 38.0, tComfort: 55.0, tMaxSafe: 70.0, legTemp: 70.0,
+        dtS: 60.0, totalSteps: 720,
+        showerStart: 300, showerLen: 10, showerW: 9200.0,
+        drawThreshCPerMin: 0.06, minEventDeltaT: 0.8,
+        timeUnit: "h", timeDiv: 3600.0, tauUnit: "h", tauDiv: 3600.0,
+      },
+    };
+
+    let mode = "kettle";
+    let seed = 42;
+    let selectedK = 20;
+    let sim = null;
+
+    function makeRng(s) {
+      let a = s >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function makeNormal(rng) {
+      return function () {
+        const u1 = Math.max(rng(), 1e-12);
+        const u2 = rng();
+        return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+      };
+    }
+
+    function percentile(arr, p) {
+      if (!arr.length) return 0;
+      const s = arr.slice().sort((a, b) => a - b);
+      const idx = (p / 100) * (s.length - 1);
+      const lo = Math.floor(idx), hi = Math.ceil(idx);
+      return lo === hi ? s[lo] : s[lo] + (idx - lo) * (s[hi] - s[lo]);
+    }
+
+    function fmtTime(stepIdx, dtS) {
+      const totalSec = 18 * 3600 + stepIdx * dtS;
+      const hh = Math.floor(totalSec / 3600) % 24;
+      const mm = Math.floor((totalSec % 3600) / 60);
+      const ss = Math.floor(totalSec % 60);
+      return [hh, mm, ss].map((v) => String(v).padStart(2, "0")).join(":");
+    }
+
+    function runSimulation() {
+      const cfg = PRESETS[mode];
+      const vTrue = parseFloat(document.getElementById("slVol").value);
+      const rTrue = parseFloat(document.getElementById("slRth").value);
+      const tambActual = parseFloat(document.getElementById("slTamb").value);
+      const noiseStd = parseFloat(document.getElementById("slNoise").value);
+      const includeShower = document.getElementById("chkShower").checked;
+      const useFilter = document.getElementById("chkFilter").checked;
+
+      const cTrue = vTrue * WATER_CP;
+      const tauTrue = rTrue * cTrue;
+      const cNom = cfg.volInit * WATER_CP;
+      const rNom = cfg.rthInit;
+      const tauNom = rNom * cNom;
+
+      const randn = makeNormal(makeRng(seed));
+      const n = cfg.totalSteps;
+      const dt = cfg.dtS;
+
+      const tTrue = new Array(n + 1);
+      const tMeas = new Array(n + 1);
+      const relay = new Array(n);
+      const powerW = new Array(n);
+      const iRms = new Array(n);
+      const isShower = new Array(n).fill(false);
+
+      tTrue[0] = cfg.tStart;
+      tMeas[0] = tTrue[0] + noiseStd * randn();
+      let u = 0;
+
+      for (let k = 0; k < n; k++) {
+        if (tTrue[k] <= cfg.tLow) u = 1;
+        else if (tTrue[k] >= cfg.tHigh) u = 0;
+        if (mode === "boiler" && k >= 100 && k < 135 && tTrue[k] < 65.0) u = 1;
+        if (mode === "boiler" && k === 135) u = 0;
+
+        relay[k] = u;
+        const pReal = u ? cfg.heaterW : 0.0;
+        powerW[k] = pReal;
+        iRms[k] = pReal / 230.0;
+
+        let qDraw = 0.0;
+        if (includeShower && k >= cfg.showerStart && k < cfg.showerStart + cfg.showerLen) {
+          isShower[k] = true;
+          qDraw = cfg.showerW;
+        }
+
+        const tEq = tambActual + rTrue * (pReal - qDraw);
+        const alpha = Math.exp(-dt / tauTrue);
+        tTrue[k + 1] = Math.max(cfg.tinlet, tEq + (tTrue[k] - tEq) * alpha);
+        tMeas[k + 1] = tTrue[k + 1] + noiseStd * randn();
+      }
+
+      const dTdt = new Array(n);
+      const deltaAmb = new Array(n);
+      for (let k = 0; k < n; k++) {
+        dTdt[k] = (tMeas[k + 1] - tMeas[k]) / dt;
+        deltaAmb[k] = tMeas[k] - cfg.tambModel;
+      }
+
+      // IQR outlier filter (mirrors edge_ai/thermal_twin.py)
+      const valid = new Array(n).fill(true);
+      if (useFilter) {
+        const offRates = [], onRates = [];
+        for (let k = 0; k < n; k++) {
+          if (powerW[k] < 50) offRates.push(dTdt[k]);
+          else if (powerW[k] > 200) onRates.push(dTdt[k]);
+        }
+        if (offRates.length >= 10) {
+          const q25 = percentile(offRates, 25), q75 = percentile(offRates, 75);
+          const iqr = Math.max(q75 - q25, 1e-6);
+          for (let k = 0; k < n; k++) {
+            if (powerW[k] < 50 && dTdt[k] < q25 - 2.5 * iqr) valid[k] = false;
+          }
+        }
+        if (onRates.length >= 10) {
+          const q25 = percentile(onRates, 25), q75 = percentile(onRates, 75);
+          const iqr = Math.max(q75 - q25, 1e-6);
+          for (let k = 0; k < n; k++) {
+            if (powerW[k] > 200 && (dTdt[k] < q25 - 2.0 * iqr || dTdt[k] <= 0)) valid[k] = false;
+          }
+        }
+      }
+
+      // 2x2 OLS: y = a * P_k + b * (-deltaAmb_k)
+      let s11 = 0, s12 = 0, s22 = 0, b1 = 0, b2 = 0, nValid = 0;
+      for (let k = 0; k < n; k++) {
+        if (!valid[k]) continue;
+        const x1 = powerW[k], x2 = -deltaAmb[k], y = dTdt[k];
+        s11 += x1 * x1; s12 += x1 * x2; s22 += x2 * x2;
+        b1 += x1 * y; b2 += x2 * y;
+        nValid++;
+      }
+
+      const det = s11 * s22 - s12 * s12;
+      let aRaw = 1 / cNom, bRaw = 1 / tauNom;
+      if (Math.abs(det) > 1e-18 && nValid >= 8) {
+        const aCand = (s22 * b1 - s12 * b2) / det;
+        const bCand = (-s12 * b1 + s11 * b2) / det;
+        if (aCand > 1e-8 && bCand > 1e-9) {
+          aRaw = aCand;
+          bRaw = bCand;
+        }
+      }
+
+      const cRaw = 1 / aRaw;
+      const rRaw = aRaw / bRaw;
+
+      // Exact clamp + 85/15 blend from thermal_twin.py
+      const cClamped = Math.min(3.0 * cNom, Math.max(0.35 * cNom, cRaw));
+      const rClamped = Math.min(4.0 * rNom, Math.max(0.25 * rNom, rRaw));
+      const cFinal = (1 - BLEND_PRIOR) * cClamped + BLEND_PRIOR * cNom;
+      const rFinal = (1 - BLEND_PRIOR) * rClamped + BLEND_PRIOR * rNom;
+      const tauFinal = rFinal * cFinal;
+
+      // Model curve overlay
+      const tPred = new Array(n + 1);
+      tPred[0] = tMeas[0];
+      for (let k = 0; k < n; k++) {
+        if (isShower[k]) {
+          tPred[k + 1] = tMeas[k + 1];
+        } else {
+          const tEq = cfg.tambModel + rFinal * powerW[k];
+          const alpha = Math.exp(-dt / tauFinal);
+          tPred[k + 1] = tEq + (tPred[k] - tEq) * alpha;
+        }
+      }
+
+      // Stage 5: Sensorless Draw Detector (exact mirror of edge_ai/draw_detector.py)
+      const emaAlpha = 0.35;
+      const obsSmoothMin = new Array(n).fill(0);
+      const expRateMin = new Array(n).fill(0);
+      const resRateMin = new Array(n).fill(0);
+      const drawFlag = new Array(n).fill(false);
+
+      let tEma = tMeas[0];
+      let tPrevSmooth = tMeas[0];
+      let emaExpMin = 0.0;
+      let inDraw = false;
+      let quietTicks = 0;
+      let curStartTemp = tMeas[0];
+      let curExcessDt = 0;
+      let curDurS = 0;
+      const detectedEvents = [];
+
+      function finalizeEvent() {
+        inDraw = false;
+        if (curExcessDt >= cfg.minEventDeltaT) {
+          const energyJ = cFinal * curExcessDt;
+          const energyKwh = energyJ / 3600000.0;
+          const lift = Math.max(curStartTemp - cfg.tinlet, 10.0);
+          const estLiters = Math.min(energyJ / (WATER_CP * lift), vTrue * 1.5);
+          detectedEvents.push({
+            durationS: curDurS,
+            deltaTC: curExcessDt,
+            energyKwh,
+            estLiters,
+          });
+        }
+      }
+
+      for (let k = 0; k < n; k++) {
+        const tSmooth = emaAlpha * tMeas[k + 1] + (1.0 - emaAlpha) * tEma;
+        const dtMin = dt / 60.0;
+        const obsMin = (tSmooth - tPrevSmooth) / dtMin;
+        const standbyMin = -((tPrevSmooth - cfg.tambModel) / tauFinal) * 60.0;
+        const rawExpMin = relay[k] === 0 ? standbyMin : standbyMin + (cfg.heaterW / cFinal) * 60.0;
+        // Apply the exact same EMA to expected slope so heater 0 <-> 1 transitions match cleanly
+        const expMin = emaAlpha * rawExpMin + (1.0 - emaAlpha) * emaExpMin;
+        emaExpMin = expMin;
+        const resMin = obsMin - expMin;
+
+        obsSmoothMin[k] = obsMin;
+        expRateMin[k] = expMin;
+        resRateMin[k] = resMin;
+
+        const anomalous = resMin < -cfg.drawThreshCPerMin;
+        if (anomalous) {
+          drawFlag[k] = true;
+          if (!inDraw) {
+            inDraw = true;
+            curStartTemp = tPrevSmooth;
+            curExcessDt = 0;
+            curDurS = 0;
+          }
+          quietTicks = 0;
+          curExcessDt += (-resMin) * dtMin;
+          curDurS += dt;
+        } else if (inDraw) {
+          quietTicks++;
+          if (quietTicks >= 2) finalizeEvent();
+        }
+
+        tEma = tSmooth;
+        tPrevSmooth = tSmooth;
+      }
+      if (inDraw) finalizeEvent();
+
+      const mainEvent = detectedEvents.length
+        ? detectedEvents.reduce((best, ev) => (ev.deltaTC > best.deltaTC ? ev : best), detectedEvents[0])
+        : null;
+
+      sim = {
+        cfg, vTrue, rTrue, cTrue, tauTrue, cNom, rNom, tauNom,
+        tambActual, noiseStd, includeShower, useFilter,
+        tMeas, tPred, relay, powerW, iRms, isShower, dTdt, deltaAmb, valid,
+        aRaw, bRaw, cRaw, rRaw, cClamped, rClamped, cFinal, rFinal, tauFinal,
+        obsSmoothMin, expRateMin, resRateMin, drawFlag, mainEvent,
+      };
+
+      if (selectedK >= n) selectedK = Math.floor(n / 6);
+      renderUI();
+      if (typeof runMpcScheduler === "function" && habitSim) runMpcScheduler();
+    }
+
+    function pctErr(est, truth) {
+      const p = ((est - truth) / truth) * 100;
+      return `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`;
+    }
+
+    function renderUI() {
+      const { cfg } = sim;
+      document.getElementById("valVol").textContent = `${sim.vTrue.toFixed(mode === "kettle" ? 2 : 0)} L`;
+      document.getElementById("valRth").textContent = `${sim.rTrue.toFixed(2)} K/W`;
+      document.getElementById("valTamb").textContent = `${sim.tambActual.toFixed(1)} °C`;
+      document.getElementById("valNoise").textContent = `${sim.noiseStd.toFixed(2)} °C`;
+      document.getElementById("lblTambConst").textContent = `${cfg.tambModel.toFixed(1)} °C`;
+      document.getElementById("tblWindowTag").textContent = `dt = ${cfg.dtS} s`;
+
+      renderStoredTable();
+      renderPairBar();
+      renderStage4();
+      renderStage5();
+      drawTimeline();
+      drawScatterOff();
+      drawScatterOn();
+      drawResidual();
+    }
+
+    function renderStoredTable() {
+      const tbody = document.getElementById("storedTableBody");
+      const n = sim.relay.length;
+      // Show a clean 6-row window centered around selectedK
+      const start = Math.max(0, Math.min(n - 5, selectedK - 2));
+      const end = Math.min(n, start + 6);
+
+      // Update raw frame pill to show row selectedK
+      const k = selectedK;
+      document.getElementById("rawFrame").innerHTML =
+        `<span class="t-col">${sim.tMeas[k].toFixed(2)}</span>;` +
+        `<span class="i-col">${sim.iRms[k].toFixed(2)}</span>;` +
+        `<span class="u-col">${sim.relay[k]}</span>`;
+
+      let html = "";
+      for (let i = start; i < end; i++) {
+        let cls = "";
+        if (i === selectedK) cls = "row-k";
+        else if (i === selectedK + 1) cls = "row-k1";
+        else if (i < n && !sim.valid[i]) cls = "row-shower";
+
+        const pVal = i < n ? sim.powerW[i] : sim.powerW[n - 1];
+        const iVal = i < n ? sim.iRms[i] : sim.iRms[n - 1];
+        const uVal = i < n ? sim.relay[i] : sim.relay[n - 1];
+        const tag = i === selectedK ? `${i} (k)` : i === selectedK + 1 ? `${i} (k+1)` : `${i}`;
+
+        html += `<tr class="${cls}" data-k="${Math.min(i, n - 1)}">` +
+          `<td>${tag}</td>` +
+          `<td>${fmtTime(i, sim.cfg.dtS)}</td>` +
+          `<td>${sim.tMeas[i].toFixed(2)} °C</td>` +
+          `<td>${iVal.toFixed(2)} A</td>` +
+          `<td>${pVal.toFixed(0)} W</td>` +
+          `<td>${uVal}</td>` +
+          `</tr>`;
+      }
+      tbody.innerHTML = html;
+
+      tbody.querySelectorAll("tr").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          selectedK = Math.min(sim.relay.length - 1, parseInt(tr.dataset.k, 10));
+          syncSelected();
+        });
+      });
+    }
+
+    function syncSelected() {
+      renderStoredTable();
+      renderPairBar();
+      renderStage5();
+      drawTimeline();
+      drawScatterOff();
+      drawScatterOn();
+      drawResidual();
+    }
+
+    function renderPairBar() {
+      const k = selectedK;
+      const t0 = sim.tMeas[k];
+      const t1 = sim.tMeas[k + 1];
+      const slopeMin = sim.dTdt[k] * 60.0;
+      const pW = sim.powerW[k];
+      const dAmb = sim.deltaAmb[k];
+      const status = !sim.valid[k]
+        ? "Excluded (shower outlier)"
+        : sim.relay[k] === 1
+        ? "Used in OLS (Heater ON)"
+        : "Used in OLS (Heater OFF)";
+
+      document.getElementById("pairInspector").innerHTML =
+        `<div><strong>Selected Pair (row ${k} &rarr; ${k + 1}):</strong> ` +
+        `<span class="mono">(${t1.toFixed(2)} &minus; ${t0.toFixed(2)}) / ${sim.cfg.dtS}s = <strong>${slopeMin.toFixed(2)} °C/min</strong></span></div>` +
+        `<div class="mono">P<sub>k</sub> = ${pW.toFixed(0)} W &nbsp;|&nbsp; T<sub>k</sub>&minus;T<sub>amb</sub> = ${dAmb.toFixed(1)} °C &nbsp;|&nbsp; <strong>${status}</strong></div>`;
+    }
+
+    function renderStage4() {
+      const { cfg } = sim;
+      document.getElementById("pipeRaw").textContent =
+        `C = ${(sim.cRaw / 1000).toFixed(2)} kJ/K, R = ${sim.rRaw.toFixed(3)} K/W`;
+      document.getElementById("pipeClamp").textContent =
+        `C = ${(sim.cClamped / 1000).toFixed(2)} kJ/K, R = ${sim.rClamped.toFixed(3)} K/W`;
+      document.getElementById("pipeBlend").textContent =
+        `C = ${(sim.cFinal / 1000).toFixed(2)} kJ/K, R = ${sim.rFinal.toFixed(3)} K/W`;
+
+      document.getElementById("tCInit").textContent = `${(sim.cNom / 1000).toFixed(2)} kJ/K`;
+      document.getElementById("tCTrue").textContent = `${(sim.cTrue / 1000).toFixed(2)} kJ/K`;
+      document.getElementById("tCFinal").textContent = `${(sim.cFinal / 1000).toFixed(2)} kJ/K`;
+      document.getElementById("tCErr").textContent = pctErr(sim.cFinal, sim.cTrue);
+
+      document.getElementById("tRInit").textContent = `${sim.rNom.toFixed(3)} K/W`;
+      document.getElementById("tRTrue").textContent = `${sim.rTrue.toFixed(3)} K/W`;
+      document.getElementById("tRFinal").textContent = `${sim.rFinal.toFixed(3)} K/W`;
+      document.getElementById("tRErr").textContent = pctErr(sim.rFinal, sim.rTrue);
+
+      document.getElementById("tTauInit").textContent = `${(sim.tauNom / cfg.tauDiv).toFixed(1)} ${cfg.tauUnit}`;
+      document.getElementById("tTauTrue").textContent = `${(sim.tauTrue / cfg.tauDiv).toFixed(1)} ${cfg.tauUnit}`;
+      document.getElementById("tTauFinal").textContent = `${(sim.tauFinal / cfg.tauDiv).toFixed(1)} ${cfg.tauUnit}`;
+      document.getElementById("tTauErr").textContent = pctErr(sim.tauFinal, sim.tauTrue);
+
+      const banner = document.getElementById("statusBanner");
+      const tambDiff = Math.abs(sim.tambActual - cfg.tambModel);
+
+      if (sim.includeShower && !sim.useFilter) {
+        banner.className = "status-banner danger";
+        banner.innerHTML =
+          "<strong>Shower outliers are unfiltered:</strong> The steep shower drop is mixed into the OFF regression, which pulls <em>R<sub>th</sub></em> downward and makes the tank look poorly insulated. Turn the filter back on to see OLS recover cleanly.";
+      } else if (tambDiff >= 3.0) {
+        banner.className = "status-banner warn";
+        banner.innerHTML =
+          `<strong>Room temperature offset (${sim.tambActual.toFixed(1)} °C actual vs. ${cfg.tambModel.toFixed(0)} °C assumed):</strong> Notice that <em>C<sub>th</sub></em> stays accurate (${pctErr(sim.cFinal, sim.cTrue)}), while the updated <em>R<sub>th</sub></em> shifts (${pctErr(sim.rFinal, sim.rTrue)}) to absorb the extra or reduced heat loss.`;
+      } else {
+        banner.className = "status-banner";
+        banner.innerHTML =
+          "<strong>Clean online update:</strong> After 1 fit (85% new OLS + 15% previous), both <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em> move right onto the true physical tank. After 2 to 3 hourly updates, the remaining 15% of the initial preset disappears almost completely.";
+      }
+    }
+
+    function prepCanvas(canvas, cssH) {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.style.width = "100%";
+      canvas.style.height = cssH + "px";
+      const w = Math.max(260, Math.floor(canvas.getBoundingClientRect().width));
+      const h = cssH;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    function drawAxes(ctx, pad, plotW, plotH, xTicks, yTicks) {
+      ctx.save();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= yTicks; i++) {
+        const y = pad.t + (plotH * i) / yTicks;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + plotW, y); ctx.stroke();
+      }
+      for (let i = 0; i <= xTicks; i++) {
+        const x = pad.l + (plotW * i) / xTicks;
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
+      }
+      ctx.strokeStyle = "#94a3b8";
+      ctx.strokeRect(pad.l, pad.t, plotW, plotH);
+      ctx.restore();
+    }
+
+    function drawTimeline() {
+      const canvas = document.getElementById("cvTimeline");
+      const { ctx, w, h } = prepCanvas(canvas, 250);
+      const pad = { l: 64, r: 16, t: 16, b: 32 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const n = sim.relay.length;
+      const tMax = (n * sim.cfg.dtS) / sim.cfg.timeDiv;
+      let yMin = Infinity, yMax = -Infinity;
+      for (let i = 0; i <= n; i++) {
+        yMin = Math.min(yMin, sim.tMeas[i], sim.tPred[i]);
+        yMax = Math.max(yMax, sim.tMeas[i], sim.tPred[i]);
+      }
+      yMin = Math.floor((yMin - 3) / 5) * 5;
+      yMax = Math.ceil((yMax + 3) / 5) * 5;
+
+      const xPx = (k) => pad.l + (k / n) * plotW;
+      const yPx = (v) => pad.t + plotH - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * plotH;
+
+      // Shaded bands
+      for (let k = 0; k < n; k++) {
+        const x0 = xPx(k), bw = Math.max(1, xPx(k + 1) - x0);
+        if (sim.relay[k] === 1) {
+          ctx.fillStyle = "rgba(230, 126, 34, 0.17)";
+          ctx.fillRect(x0, pad.t, bw, plotH);
+        }
+        if (sim.isShower[k]) {
+          ctx.fillStyle = "rgba(214, 39, 40, 0.22)";
+          ctx.fillRect(x0, pad.t, bw, plotH);
+        }
+      }
+
+      drawAxes(ctx, pad, plotW, plotH, 5, 4);
+
+      // Measured T_water
+      ctx.beginPath();
+      ctx.strokeStyle = "#1f77b4";
+      ctx.lineWidth = 2.1;
+      for (let i = 0; i <= n; i++) {
+        if (i === 0) ctx.moveTo(xPx(i), yPx(sim.tMeas[i]));
+        else ctx.lineTo(xPx(i), yPx(sim.tMeas[i]));
+      }
+      ctx.stroke();
+
+      // Updated 1R1C prediction
+      ctx.save();
+      ctx.beginPath();
+      ctx.strokeStyle = "#2ca02c";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      for (let i = 0; i <= n; i++) {
+        if (i === 0) ctx.moveTo(xPx(i), yPx(sim.tPred[i]));
+        else ctx.lineTo(xPx(i), yPx(sim.tPred[i]));
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Selected pair marker
+      const k = selectedK;
+      const sx = xPx(k), sy = yPx(sim.tMeas[k]);
+      ctx.save();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(sx, pad.t); ctx.lineTo(sx, pad.t + plotH); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(sx, sy, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Axis text
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const v = yMax - ((yMax - yMin) * i) / 4;
+        ctx.fillText(`${v.toFixed(0)}°C`, pad.l - 7, pad.t + (plotH * i) / 4);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 5; i++) {
+        const tv = (tMax * i) / 5;
+        ctx.fillText(`${tv.toFixed(1)} ${sim.cfg.timeUnit}`, pad.l + (plotW * i) / 5, pad.t + plotH + 8);
+      }
+      ctx.save();
+      ctx.translate(15, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Water Temp (°C)", 0, 0);
+      ctx.restore();
+    }
+
+    function drawScatterOff() {
+      const canvas = document.getElementById("cvOff");
+      const { ctx, w, h } = prepCanvas(canvas, 235);
+      const pad = { l: 68, r: 14, t: 14, b: 36 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const pts = [];
+      const coreX = [], coreY = [];
+      for (let k = 0; k < sim.relay.length; k++) {
+        if (sim.powerW[k] < 50) {
+          const x = sim.deltaAmb[k];
+          const y = sim.dTdt[k] * 60.0; // °C/min
+          const isClean = !sim.isShower[k] && sim.valid[k];
+          pts.push({ k, x, y, valid: sim.valid[k], isShower: sim.isShower[k] });
+          if (isClean) {
+            coreX.push(x);
+            coreY.push(y);
+          }
+        }
+      }
+
+      // Zoom tightly into the moving non-shower OFF region (5th to 95th percentile)
+      let xMin = coreX.length ? percentile(coreX, 2) : 45;
+      let xMax = coreX.length ? percentile(coreX, 98) : 60;
+      const xSpan = Math.max(2.0, xMax - xMin);
+      xMin -= xSpan * 0.12;
+      xMax += xSpan * 0.12;
+
+      const lineY0 = -sim.bRaw * 60 * xMin;
+      const lineY1 = -sim.bRaw * 60 * xMax;
+      let yMin = coreY.length ? Math.min(percentile(coreY, 5), lineY0, lineY1) : -1.5;
+      let yMax = coreY.length ? Math.max(percentile(coreY, 95), lineY0, lineY1) : 0.0;
+      const ySpan = Math.max(0.12, yMax - yMin);
+      yMin -= ySpan * 0.18;
+      yMax += ySpan * 0.18;
+
+      const xPx = (x) => pad.l + ((x - xMin) / (xMax - xMin)) * plotW;
+      const yPx = (y) => pad.t + plotH - ((y - yMin) / (yMax - yMin)) * plotH;
+
+      drawAxes(ctx, pad, plotW, plotH, 4, 4);
+
+      // Clip points and fitted line inside plot box
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, plotW, plotH);
+      ctx.clip();
+
+      let offscreenOutliers = 0;
+      for (const p of pts) {
+        if (p.isShower) {
+          offscreenOutliers++;
+          continue;
+        }
+        const px = xPx(p.x);
+        const py = yPx(p.y);
+        if (px < pad.l - 4 || px > pad.l + plotW + 4 || py < pad.t - 4 || py > pad.t + plotH + 4) {
+          continue;
+        }
+        if (p.valid) {
+          ctx.fillStyle = "rgba(31, 119, 180, 0.58)";
+          ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = "#d62728";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(px - 3.5, py - 3.5); ctx.lineTo(px + 3.5, py + 3.5);
+          ctx.moveTo(px + 3.5, py - 3.5); ctx.lineTo(px - 3.5, py + 3.5);
+          ctx.stroke();
+        }
+        if (p.k === selectedK) {
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      // OLS line: dT/dt [°C/min] = -b * 60 * (T - T_amb)
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xPx(xMin), yPx(lineY0));
+      ctx.lineTo(xPx(xMax), yPx(lineY1));
+      ctx.stroke();
+      ctx.restore();
+
+      if (offscreenOutliers > 0) {
+        ctx.save();
+        ctx.fillStyle = sim.useFilter ? "#64748b" : "#b91c1c";
+        ctx.font = "10.5px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        const note = sim.useFilter
+          ? `${offscreenOutliers} shower pts excluded (off-scale)`
+          : `${offscreenOutliers} shower pts pulling line down!`;
+        ctx.fillText(note, pad.l + plotW - 6, pad.t + plotH - 5);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const v = yMax - ((yMax - yMin) * i) / 4;
+        ctx.fillText(`${v.toFixed(2)}`, pad.l - 6, pad.t + (plotH * i) / 4);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 4; i++) {
+        const xv = xMin + ((xMax - xMin) * i) / 4;
+        ctx.fillText(`${xv.toFixed(1)}`, pad.l + (plotW * i) / 4, pad.t + plotH + 5);
+      }
+      ctx.fillText("T_water - T_amb (°C)", pad.l + plotW / 2, pad.t + plotH + 20);
+      ctx.save();
+      ctx.translate(14, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Slope dT/dt (°C/min)", 0, 0);
+      ctx.restore();
+    }
+
+    function drawScatterOn() {
+      const canvas = document.getElementById("cvOn");
+      const { ctx, w, h } = prepCanvas(canvas, 235);
+      const pad = { l: 68, r: 14, t: 14, b: 36 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const pts = [];
+      const coreX = [], coreY = [];
+      for (let k = 0; k < sim.relay.length; k++) {
+        if (sim.powerW[k] > 200) {
+          const x = sim.deltaAmb[k];
+          const y = sim.dTdt[k] * 60.0; // °C/min
+          const isClean = !sim.isShower[k] && sim.valid[k];
+          pts.push({ k, x, y, valid: sim.valid[k], isShower: sim.isShower[k] });
+          if (isClean) {
+            coreX.push(x);
+            coreY.push(y);
+          }
+        }
+      }
+
+      // Zoom tightly into the moving non-shower ON region
+      let xMin = coreX.length ? percentile(coreX, 2) : 45;
+      let xMax = coreX.length ? percentile(coreX, 98) : 60;
+      const xSpan = Math.max(2.0, xMax - xMin);
+      xMin -= xSpan * 0.12;
+      xMax += xSpan * 0.12;
+
+      const pHeater = sim.cfg.heaterW;
+      const lineY0 = (sim.aRaw * pHeater - sim.bRaw * xMin) * 60.0;
+      const lineY1 = (sim.aRaw * pHeater - sim.bRaw * xMax) * 60.0;
+      let yMin = coreY.length ? Math.min(percentile(coreY, 5), lineY0, lineY1) : 0.0;
+      let yMax = coreY.length ? Math.max(percentile(coreY, 95), lineY0, lineY1) : 18.0;
+      const ySpan = Math.max(mode === "kettle" ? 1.0 : 0.06, yMax - yMin);
+      yMin -= ySpan * 0.22;
+      yMax += ySpan * 0.22;
+
+      const xPx = (x) => pad.l + ((x - xMin) / (xMax - xMin)) * plotW;
+      const yPx = (y) => pad.t + plotH - ((y - yMin) / (yMax - yMin)) * plotH;
+
+      drawAxes(ctx, pad, plotW, plotH, 4, 4);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, plotW, plotH);
+      ctx.clip();
+
+      for (const p of pts) {
+        if (p.isShower) continue;
+        const px = xPx(p.x);
+        const py = yPx(p.y);
+        if (px < pad.l - 4 || px > pad.l + plotW + 4 || py < pad.t - 4 || py > pad.t + plotH + 4) {
+          continue;
+        }
+        if (p.valid) {
+          ctx.fillStyle = "rgba(230, 126, 34, 0.72)";
+          ctx.beginPath(); ctx.arc(px, py, 3.4, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = "#d62728";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(px - 3.5, py - 3.5); ctx.lineTo(px + 3.5, py + 3.5);
+          ctx.moveTo(px + 3.5, py - 3.5); ctx.lineTo(px - 3.5, py + 3.5);
+          ctx.stroke();
+        }
+        if (p.k === selectedK) {
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      // OLS line: dT/dt [°C/min] = (a * P_heater - b * (T - T_amb)) * 60
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xPx(xMin), yPx(lineY0));
+      ctx.lineTo(xPx(xMax), yPx(lineY1));
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const v = yMax - ((yMax - yMin) * i) / 4;
+        ctx.fillText(`${v.toFixed(mode === "kettle" ? 1 : 2)}`, pad.l - 6, pad.t + (plotH * i) / 4);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 4; i++) {
+        const xv = xMin + ((xMax - xMin) * i) / 4;
+        ctx.fillText(`${xv.toFixed(1)}`, pad.l + (plotW * i) / 4, pad.t + plotH + 5);
+      }
+      ctx.fillText("T_water - T_amb (°C)", pad.l + plotW / 2, pad.t + plotH + 20);
+      ctx.save();
+      ctx.translate(14, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Slope dT/dt (°C/min)", 0, 0);
+      ctx.restore();
+    }
+
+    function renderStage5() {
+      const k = selectedK;
+      const obs = sim.obsSmoothMin[k];
+      const exp = sim.expRateMin[k];
+      const res = sim.resRateMin[k];
+      const flagged = sim.drawFlag[k];
+      const thresh = -sim.cfg.drawThreshCPerMin;
+
+      const bar = document.getElementById("residualInspector");
+      bar.className = flagged ? "residual-bar flagged" : "residual-bar";
+      bar.innerHTML =
+        `<div><strong>Sample k=${k} (t=${((k * sim.cfg.dtS) / sim.cfg.timeDiv).toFixed(2)} ${sim.cfg.timeUnit}):</strong> ` +
+        `<span class="mono">obs (${obs.toFixed(2)}) &minus; expected (${exp.toFixed(2)}) = <strong>r<sub>k</sub> = ${res.toFixed(2)} °C/min</strong></span></div>` +
+        `<div class="mono">Threshold: ${thresh.toFixed(2)} °C/min &nbsp;|&nbsp; <strong>${flagged ? "DRAW FLAGGED" : "Normal"}</strong></div>`;
+
+      const ev = sim.mainEvent;
+      ["dcDur", "dcDt", "dcEnergy", "dcVol"].forEach((id) => {
+        document.getElementById(id).classList.toggle("active-draw", Boolean(ev));
+      });
+      if (ev) {
+        const durText = mode === "kettle" ? `${ev.durationS.toFixed(0)} s` : `${(ev.durationS / 60).toFixed(1)} min`;
+        const energyText = mode === "kettle"
+          ? `${(ev.energyKwh * 1000).toFixed(1)} Wh`
+          : `${ev.energyKwh.toFixed(2)} kWh`;
+        document.getElementById("valDrawDur").textContent = durText;
+        document.getElementById("valDrawDt").textContent = `${ev.deltaTC.toFixed(1)} °C`;
+        document.getElementById("valDrawEnergy").textContent = energyText;
+        document.getElementById("valDrawLiters").textContent = `${ev.estLiters.toFixed(mode === "kettle" ? 2 : 1)} L`;
+      } else {
+        document.getElementById("valDrawDur").textContent = "None";
+        document.getElementById("valDrawDt").textContent = "0.0 °C";
+        document.getElementById("valDrawEnergy").textContent = "0";
+        document.getElementById("valDrawLiters").textContent = "0 L";
+      }
+    }
+
+    function drawResidual() {
+      const canvas = document.getElementById("cvResidual");
+      const { ctx, w, h } = prepCanvas(canvas, 220);
+      const pad = { l: 64, r: 16, t: 16, b: 32 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const n = sim.resRateMin.length;
+      const tMax = (n * sim.cfg.dtS) / sim.cfg.timeDiv;
+      const thresh = -sim.cfg.drawThreshCPerMin;
+
+      let yMin = thresh * 1.5;
+      let yMax = Math.abs(thresh) * 0.8;
+      for (let k = 0; k < n; k++) {
+        yMin = Math.min(yMin, sim.resRateMin[k]);
+        yMax = Math.max(yMax, sim.resRateMin[k]);
+      }
+      const span = Math.max(0.2, yMax - yMin);
+      yMin -= span * 0.1;
+      yMax += span * 0.1;
+
+      const xPx = (k) => pad.l + (k / n) * plotW;
+      const yPx = (v) => pad.t + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+      for (let k = 0; k < n; k++) {
+        if (sim.drawFlag[k]) {
+          ctx.fillStyle = "rgba(214, 39, 40, 0.22)";
+          ctx.fillRect(xPx(k), pad.t, Math.max(2, xPx(k + 1) - xPx(k)), plotH);
+        }
+      }
+
+      drawAxes(ctx, pad, plotW, plotH, 5, 4);
+
+      // Zero line & threshold line
+      ctx.save();
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(pad.l, yPx(0)); ctx.lineTo(pad.l + plotW, yPx(0)); ctx.stroke();
+
+      ctx.strokeStyle = "#d62728";
+      ctx.lineWidth = 1.7;
+      ctx.setLineDash([6, 4]);
+      const yTh = yPx(thresh);
+      ctx.beginPath(); ctx.moveTo(pad.l, yTh); ctx.lineTo(pad.l + plotW, yTh); ctx.stroke();
+      ctx.restore();
+
+      // Residual curve
+      ctx.beginPath();
+      ctx.strokeStyle = "#7c3aed";
+      ctx.lineWidth = 1.9;
+      for (let k = 0; k < n; k++) {
+        if (k === 0) ctx.moveTo(xPx(k), yPx(sim.resRateMin[k]));
+        else ctx.lineTo(xPx(k), yPx(sim.resRateMin[k]));
+      }
+      ctx.stroke();
+
+      // Selected sample marker
+      const sx = xPx(selectedK);
+      const sy = yPx(sim.resRateMin[selectedK]);
+      ctx.save();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(sx, pad.t); ctx.lineTo(sx, pad.t + plotH); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(sx, sy, 4.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(sx, sy, 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Threshold text
+      ctx.save();
+      ctx.fillStyle = "#b91c1c";
+      ctx.font = "bold 10.5px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(`Draw threshold (${thresh.toFixed(2)} °C/min)`, pad.l + 7, yTh - 3);
+      ctx.restore();
+
+      // Axis ticks & labels
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const v = yMax - ((yMax - yMin) * i) / 4;
+        ctx.fillText(`${v.toFixed(2)}`, pad.l - 7, pad.t + (plotH * i) / 4);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 5; i++) {
+        const tv = (tMax * i) / 5;
+        ctx.fillText(`${tv.toFixed(1)} ${sim.cfg.timeUnit}`, pad.l + (plotW * i) / 5, pad.t + plotH + 8);
+      }
+      ctx.save();
+      ctx.translate(15, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Residual r_k (°C/min)", 0, 0);
+      ctx.restore();
+    }
+
+    function setPreset(newMode) {
+      mode = newMode;
+      const cfg = PRESETS[mode];
+      document.getElementById("btnKettle").classList.toggle("active", mode === "kettle");
+      document.getElementById("btnBoiler").classList.toggle("active", mode === "boiler");
+
+      const slVol = document.getElementById("slVol");
+      slVol.min = cfg.volMin; slVol.max = cfg.volMax; slVol.step = cfg.volStep; slVol.value = cfg.volInit;
+      const slRth = document.getElementById("slRth");
+      slRth.min = cfg.rthMin; slRth.max = cfg.rthMax; slRth.step = cfg.rthStep; slRth.value = cfg.rthInit;
+
+      document.getElementById("slTamb").value = cfg.tambModel;
+      document.getElementById("slNoise").value = mode === "kettle" ? 0.05 : 0.02;
+      document.getElementById("chkShower").checked = true;
+      document.getElementById("chkFilter").checked = true;
+      selectedK = mode === "kettle" ? 20 : 108;
+      runSimulation();
+      runHabitModel();
+    }
+
+    document.getElementById("btnKettle").addEventListener("click", () => setPreset("kettle"));
+    document.getElementById("btnBoiler").addEventListener("click", () => setPreset("boiler"));
+    document.getElementById("btnReset").addEventListener("click", () => setPreset(mode));
+    document.getElementById("btnNoise").addEventListener("click", () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      runSimulation();
+    });
+
+    ["slVol", "slRth", "slTamb", "slNoise", "chkShower", "chkFilter"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", runSimulation);
+      document.getElementById(id).addEventListener("change", runSimulation);
+    });
+
+    // Click or drag on timeline OR residual plot to select any pair (k -> k+1) across all 5 stages
+    const cvTimeline = document.getElementById("cvTimeline");
+    const cvResidual = document.getElementById("cvResidual");
+    function pickFromAxis(canvas, e) {
+      if (!sim) return;
+      const rect = canvas.getBoundingClientRect();
+      const plotW = rect.width - 64 - 16;
+      const x = e.clientX - rect.left - 64;
+      const idx = Math.max(0, Math.min(sim.relay.length - 1, Math.round((x / plotW) * (sim.relay.length - 1))));
+      if (idx !== selectedK) {
+        selectedK = idx;
+        syncSelected();
+      }
+    }
+    [cvTimeline, cvResidual].forEach((cv) => {
+      cv.addEventListener("click", (e) => pickFromAxis(cv, e));
+      cv.addEventListener("mousemove", (e) => {
+        if (e.buttons === 1) pickFromAxis(cv, e);
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      if (sim) {
+        drawTimeline();
+        drawScatterOff();
+        drawScatterOn();
+        drawResidual();
+      }
+      if (habitSim) drawHabit();
+      if (mpcSim) drawMpcCharts();
+    });
+
+    // =========================================================================
+    // STAGE 6: Behavioral Demand Forecasting (exact mirror of habit_forecaster.py)
+    // =========================================================================
+    const PRIOR_WEEKDAY = [
+      0.02, 0.01, 0.01, 0.01, 0.01, 0.05,
+      0.35, 0.65, 0.45, 0.12, 0.06, 0.06,
+      0.08, 0.10, 0.08, 0.06, 0.08, 0.12,
+      0.20, 0.35, 0.50, 0.45, 0.25, 0.08,
+    ];
+    const PRIOR_WEEKEND = [
+      0.03, 0.02, 0.01, 0.01, 0.01, 0.02,
+      0.05, 0.15, 0.35, 0.55, 0.50, 0.30,
+      0.15, 0.12, 0.10, 0.10, 0.12, 0.18,
+      0.25, 0.35, 0.40, 0.35, 0.20, 0.08,
+    ];
+
+    const ROUTINES = {
+      student: {
+        weekday: [0.01,0.01,0.01,0.01,0.01,0.01, 0.03,0.06,0.20,0.72,0.35,0.08, 0.04,0.05,0.04,0.03,0.04,0.06, 0.08,0.12,0.22,0.45,0.76,0.32],
+        weekend: [0.04,0.02,0.01,0.01,0.01,0.01, 0.01,0.02,0.05,0.15,0.42,0.70, 0.40,0.14,0.08,0.06,0.08,0.12, 0.18,0.25,0.30,0.38,0.48,0.25],
+      },
+      commuter: {
+        weekday: [0.01,0.01,0.01,0.01,0.01,0.28, 0.85,0.30,0.05,0.02,0.02,0.02, 0.02,0.03,0.02,0.02,0.04,0.08, 0.32,0.74,0.38,0.12,0.04,0.02],
+        weekend: [0.02,0.01,0.01,0.01,0.01,0.02, 0.06,0.18,0.52,0.68,0.32,0.12, 0.08,0.08,0.06,0.06,0.10,0.16, 0.28,0.45,0.38,0.20,0.08,0.03],
+      },
+      midday: {
+        weekday: [0.01,0.01,0.01,0.01,0.01,0.02, 0.04,0.06,0.05,0.04,0.04,0.08, 0.25,0.78,0.42,0.08,0.04,0.06, 0.10,0.18,0.42,0.72,0.28,0.06],
+        weekend: [0.02,0.01,0.01,0.01,0.01,0.01, 0.02,0.05,0.12,0.32,0.58,0.45, 0.20,0.18,0.14,0.10,0.12,0.18, 0.25,0.35,0.48,0.42,0.18,0.06],
+      },
+    };
+
+    let habitWeekend = false;
+    let selectedHour = 9;
+    let habitSim = null;
+
+    function sigmoid(z) {
+      const c = Math.max(-30, Math.min(30, z));
+      return 1.0 / (1.0 + Math.exp(-c));
+    }
+
+    function solveLinearSystem(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => row.concat([b[i]]));
+      for (let col = 0; col < n; col++) {
+        let pivot = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+        }
+        const tmp = M[col]; M[col] = M[pivot]; M[pivot] = tmp;
+        const diag = Math.abs(M[col][col]) < 1e-12 ? 1e-12 : M[col][col];
+        for (let c = col; c <= n; c++) M[col][c] /= diag;
+        for (let r = 0; r < n; r++) {
+          if (r === col) continue;
+          const f = M[r][col];
+          for (let c = col; c <= n; c++) M[r][c] -= f * M[col][c];
+        }
+      }
+      return M.map((row) => row[n]);
+    }
+
+    function buildHabitFeatures(h, isWknd, empRate) {
+      const w = isWknd ? 1.0 : 0.0;
+      const feats = [1.0, w];
+      for (let k = 1; k <= 4; k++) {
+        const ang = (2.0 * Math.PI * k * h) / 24.0;
+        const s = Math.sin(ang), c = Math.cos(ang);
+        feats.push(s, c, w * s, w * c);
+      }
+      feats.push(empRate);
+      return feats;
+    }
+
+    function runHabitModel() {
+      const days = parseInt(document.getElementById("slDays").value, 10);
+      const routineKey = document.getElementById("selRoutine").value;
+      const routine = ROUTINES[routineKey];
+      const rng = makeRng(2026);
+
+      const wkCounts = new Array(24).fill(0);
+      const wkTotals = new Array(24).fill(0);
+      const weCounts = new Array(24).fill(0);
+      const weTotals = new Array(24).fill(0);
+      const samples = [];
+
+      // Simulate `days` of observed weekday/weekend hours (starting Monday)
+      for (let d = 0; d < days; d++) {
+        const dow = d % 7;
+        const isWknd = dow >= 5;
+        const trueProbs = isWknd ? routine.weekend : routine.weekday;
+        for (let h = 0; h < 24; h++) {
+          const y = rng() < trueProbs[h] ? 1.0 : 0.0;
+          samples.push({ h, isWknd, y });
+          if (isWknd) { weTotals[h] += 1; weCounts[h] += y; }
+          else { wkTotals[h] += 1; wkCounts[h] += y; }
+        }
+      }
+
+      const empRate = (h, isWknd) =>
+        isWknd ? (weCounts[h] + 0.5) / (weTotals[h] + 3.0) : (wkCounts[h] + 0.5) / (wkTotals[h] + 3.0);
+
+      const n = samples.length;
+      const dim = 19;
+      const l2Reg = 0.5;
+      let weights = new Array(dim).fill(0);
+      let isTrained = false;
+
+      if (n >= 24) {
+        const X = samples.map((s) => buildHabitFeatures(s.h, s.isWknd, empRate(s.h, s.isWknd)));
+        // 7 Newton-Raphson (IRLS) iterations for exact L2 Logistic Regression
+        for (let iter = 0; iter < 7; iter++) {
+          const g = new Array(dim).fill(0);
+          const H = Array.from({ length: dim }, () => new Array(dim).fill(0));
+          for (let i = 0; i < n; i++) {
+            const xi = X[i];
+            let z = 0;
+            for (let j = 0; j < dim; j++) z += xi[j] * weights[j];
+            const p = sigmoid(z);
+            const diff = p - samples[i].y;
+            const wt = Math.max(p * (1.0 - p), 1e-6);
+            for (let j = 0; j < dim; j++) {
+              g[j] += xi[j] * diff;
+              const xwt = xi[j] * wt;
+              for (let m = j; m < dim; m++) H[j][m] += xwt * xi[m];
+            }
+          }
+          for (let j = 0; j < dim; j++) {
+            g[j] /= n;
+            for (let m = j; m < dim; m++) {
+              H[j][m] /= n;
+              H[m][j] = H[j][m];
+            }
+            if (j >= 1) {
+              g[j] += (l2Reg / n) * weights[j];
+              H[j][j] += l2Reg / n;
+            }
+            H[j][j] += 1e-5;
+          }
+          const step = solveLinearSystem(H, g);
+          for (let j = 0; j < dim; j++) weights[j] -= step[j];
+        }
+        isTrained = true;
+      }
+
+      const alpha = Math.min(1.0, days / 7.0);
+      const meanDrawKwh = mode === "kettle" ? 0.055 : 1.40;
+      const priorArr = habitWeekend ? PRIOR_WEEKEND : PRIOR_WEEKDAY;
+      const mlArr = new Array(24);
+      const finalArr = new Array(24);
+      const empObsArr = new Array(24);
+      const empSmoothArr = new Array(24);
+      const expKwhArr = new Array(24);
+      const zArr = new Array(24);
+      const featArr = new Array(24);
+
+      for (let h = 0; h < 24; h++) {
+        const tot = habitWeekend ? weTotals[h] : wkTotals[h];
+        const cnt = habitWeekend ? weCounts[h] : wkCounts[h];
+        empObsArr[h] = tot > 0 ? cnt / tot : 0;
+        const smRate = empRate(h, habitWeekend);
+        empSmoothArr[h] = smRate;
+        const xh = buildHabitFeatures(h, habitWeekend, smRate);
+        featArr[h] = xh;
+
+        const pPrior = priorArr[h];
+        let pMl = pPrior;
+        let z = 0;
+        if (isTrained) {
+          for (let j = 0; j < dim; j++) z += xh[j] * weights[j];
+          pMl = sigmoid(z);
+        }
+        const pFinal = Math.max(0.005, Math.min(0.995, alpha * pMl + (1.0 - alpha) * pPrior));
+        mlArr[h] = pMl;
+        finalArr[h] = pFinal;
+        expKwhArr[h] = pFinal * meanDrawKwh;
+        zArr[h] = z;
+      }
+
+      habitSim = {
+        days, alpha, isTrained, meanDrawKwh, weights,
+        priorArr, mlArr, finalArr, empObsArr, empSmoothArr, expKwhArr, zArr, featArr,
+      };
+
+      renderStage6();
+      drawHabit();
+      if (typeof runMpcScheduler === "function" && sim) runMpcScheduler();
+    }
+
+    function renderStage6() {
+      const { days, alpha, priorArr, mlArr, finalArr, expKwhArr } = habitSim;
+      const pctMl = Math.round(alpha * 100);
+      const pctPrior = 100 - pctMl;
+      document.getElementById("valDays").textContent = `${days} day${days === 1 ? "" : "s"} (α = ${pctMl}%)`;
+      document.getElementById("habitAlphaFill").style.width = `${pctMl}%`;
+
+      const dailyKwh = expKwhArr.reduce((acc, v) => acc + v, 0);
+      const dailyStr = mode === "kettle"
+        ? `${(dailyKwh * 1000).toFixed(0)} Wh/day`
+        : `${dailyKwh.toFixed(2)} kWh/day`;
+
+      const h = selectedHour;
+      const hStr = `${String(h).padStart(2, "0")}:00`;
+      const dayLabel = habitWeekend ? "Weekend" : "Weekday";
+      const eStr = mode === "kettle"
+        ? `${(expKwhArr[h] * 1000).toFixed(1)} Wh`
+        : `${expKwhArr[h].toFixed(2)} kWh`;
+      document.getElementById("habitInspector").innerHTML =
+        `<div><strong>Selected Hour ${hStr} (${dayLabel}):</strong> ` +
+        `<span class="mono">Final <strong>p<sub>demand</sub> = ${(finalArr[h] * 100).toFixed(0)}%</strong> ` +
+        `&rarr; Expected draw <strong>${eStr}</strong></span></div>` +
+        `<div class="mono">24h total sent to MPC: <strong>${dailyStr}</strong></div>`;
+
+      // Live 3-step plain-English algebra walkthrough for selectedHour
+      const zVal = habitSim.zArr[h];
+      const zSign = zVal >= 0 ? `+${zVal.toFixed(2)}` : zVal.toFixed(2);
+      const pMlPct = (mlArr[h] * 100).toFixed(0);
+      const pPriorPct = (priorArr[h] * 100).toFixed(0);
+      const pFinalPct = (finalArr[h] * 100).toFixed(0);
+
+      if (habitSim.isTrained) {
+        document.getElementById("algStep1Val").textContent = `z = ${zSign}`;
+        document.getElementById("algStep2Val").textContent = `1 / (1 + e^-(${zSign})) = ${pMlPct}%`;
+      } else {
+        document.getElementById("algStep1Val").textContent = "Waiting for Day 1 data";
+        document.getElementById("algStep2Val").textContent = `Using prior (${pPriorPct}%)`;
+      }
+      document.getElementById("algStep3Val").textContent =
+        `${alpha.toFixed(2)} × ${pMlPct}% + ${(1 - alpha).toFixed(2)} × ${pPriorPct}% = ${pFinalPct}%`;
+      document.getElementById("algStep3Desc").textContent =
+        `Day ${days}: ${pctMl}% personal ML + ${pctPrior}% default prior. Reaches 100% personal by Day 7.`;
+
+      // Live 19-feature breakdown table for selectedHour
+      const xh = habitSim.featArr[h];
+      const fourierPreview = [0, 1, 2, 3].map((idx) => {
+        const s = xh[2 + idx * 4];
+        const c = xh[3 + idx * 4];
+        return `k=${idx + 1}: (${s.toFixed(2)}, ${c.toFixed(2)})`;
+      }).join(" | ");
+      const wkndPreview = habitWeekend
+        ? [0, 1, 2, 3].map((idx) => {
+            const ws = xh[4 + idx * 4];
+            const wc = xh[5 + idx * 4];
+            return `k=${idx + 1}: (${ws.toFixed(2)}, ${wc.toFixed(2)})`;
+          }).join(" | ")
+        : "All 0.00 (inactive on weekdays)";
+
+      document.getElementById("featHourTitle").textContent = `${hStr} (${dayLabel})`;
+      document.getElementById("featDotSummary").innerHTML = habitSim.isTrained
+        ? `z = w<sup>T</sup>x<sub>h</sub> = ${habitSim.zArr[h].toFixed(2)} &rarr; &sigma;(z) = ${(mlArr[h] * 100).toFixed(0)}%`
+        : "Need &ge; 1 day to fit weights (using prior)";
+
+      document.getElementById("featTableBody").innerHTML =
+        `<tr>` +
+          `<td><strong>1. Bias</strong></td>` +
+          `<td class="mono">1</td>` +
+          `<td class="mono">1.00</td>` +
+          `<td>Sets the baseline average shower frequency.</td>` +
+        `</tr>` +
+        `<tr>` +
+          `<td><strong>2. Weekend Flag</strong></td>` +
+          `<td class="mono">1</td>` +
+          `<td class="mono">${xh[1].toFixed(0)} (${dayLabel})</td>` +
+          `<td>Distinguishes Mon-Fri (0) from Sat-Sun (1).</td>` +
+        `</tr>` +
+        `<tr>` +
+          `<td><strong>3. Cyclic Fourier (sin, cos)</strong></td>` +
+          `<td class="mono">8</td>` +
+          `<td class="mono" style="font-size: 0.74rem;">${fourierPreview}</td>` +
+          `<td>Wraps 23:00 smoothly into 00:00 and shapes morning/evening peaks (24h, 12h, 8h, 6h waves).</td>` +
+        `</tr>` +
+        `<tr>` +
+          `<td><strong>4. Weekend &times; Fourier</strong></td>` +
+          `<td class="mono">8</td>` +
+          `<td class="mono" style="font-size: 0.74rem;">${wkndPreview}</td>` +
+          `<td>Lets weekends shift peak hours (sleeping in) without changing the weekday curve.</td>` +
+        `</tr>` +
+        `<tr>` +
+          `<td><strong>5. Smoothed Hour Rate</strong></td>` +
+          `<td class="mono">1</td>` +
+          `<td class="mono">${habitSim.empSmoothArr[h].toFixed(3)}</td>` +
+          `<td>Laplace-smoothed personal frequency <code>(draws+0.5)/(days+3)</code> for sharp habits at ${hStr}.</td>` +
+        `</tr>`;
+    }
+
+    function drawHabit() {
+      const canvas = document.getElementById("cvHabit");
+      const { ctx, w, h } = prepCanvas(canvas, 240);
+      const pad = { l: 60, r: 16, t: 16, b: 34 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const xPx = (hr) => pad.l + ((hr + 0.5) / 24) * plotW;
+      const yPx = (p) => pad.t + plotH - p * plotH;
+
+      drawAxes(ctx, pad, plotW, plotH, 6, 4);
+
+      // Selected hour highlight column
+      const colW = plotW / 24;
+      ctx.fillStyle = "rgba(31, 119, 180, 0.08)";
+      ctx.fillRect(pad.l + selectedHour * colW, pad.t, colW, plotH);
+
+      // Historical empirical draw bars
+      if (habitSim.days > 0) {
+        for (let hr = 0; hr < 24; hr++) {
+          const val = habitSim.empObsArr[hr];
+          if (val <= 0) continue;
+          const bx = pad.l + hr * colW + colW * 0.16;
+          const bw = colW * 0.68;
+          const by = yPx(val);
+          ctx.fillStyle = "rgba(31, 119, 180, 0.25)";
+          ctx.fillRect(bx, by, bw, pad.t + plotH - by);
+          ctx.strokeStyle = "rgba(31, 119, 180, 0.55)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, bw, pad.t + plotH - by);
+        }
+      }
+
+      // Default prior dashed curve
+      ctx.save();
+      ctx.beginPath();
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      for (let hr = 0; hr < 24; hr++) {
+        if (hr === 0) ctx.moveTo(xPx(hr), yPx(habitSim.priorArr[hr]));
+        else ctx.lineTo(xPx(hr), yPx(habitSim.priorArr[hr]));
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Pure ML curve (when trained)
+      if (habitSim.isTrained) {
+        ctx.beginPath();
+        ctx.strokeStyle = "#e67e22";
+        ctx.lineWidth = 1.8;
+        for (let hr = 0; hr < 24; hr++) {
+          if (hr === 0) ctx.moveTo(xPx(hr), yPx(habitSim.mlArr[hr]));
+          else ctx.lineTo(xPx(hr), yPx(habitSim.mlArr[hr]));
+        }
+        ctx.stroke();
+      }
+
+      // Final blended p_demand curve
+      ctx.beginPath();
+      ctx.strokeStyle = "#2ca02c";
+      ctx.lineWidth = 3.0;
+      for (let hr = 0; hr < 24; hr++) {
+        if (hr === 0) ctx.moveTo(xPx(hr), yPx(habitSim.finalArr[hr]));
+        else ctx.lineTo(xPx(hr), yPx(habitSim.finalArr[hr]));
+      }
+      ctx.stroke();
+
+      // Selected hour marker dot
+      const sx = xPx(selectedHour);
+      const sy = yPx(habitSim.finalArr[selectedHour]);
+      ctx.fillStyle = "#2ca02c";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Axes labels
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const pct = 100 - i * 25;
+        ctx.fillText(`${pct}%`, pad.l - 7, pad.t + (plotH * i) / 4);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const hr of [0, 4, 8, 12, 16, 20, 23]) {
+        ctx.fillText(`${String(hr).padStart(2, "0")}:00`, xPx(hr), pad.t + plotH + 8);
+      }
+      ctx.save();
+      ctx.translate(15, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Shower Probability", 0, 0);
+      ctx.restore();
+    }
+
+    document.getElementById("btnWeekday").addEventListener("click", () => {
+      habitWeekend = false;
+      document.getElementById("btnWeekday").classList.add("active");
+      document.getElementById("btnWeekend").classList.remove("active");
+      runHabitModel();
+    });
+    document.getElementById("btnWeekend").addEventListener("click", () => {
+      habitWeekend = true;
+      document.getElementById("btnWeekend").classList.add("active");
+      document.getElementById("btnWeekday").classList.remove("active");
+      runHabitModel();
+    });
+    document.getElementById("selRoutine").addEventListener("change", runHabitModel);
+    document.getElementById("slDays").addEventListener("input", runHabitModel);
+
+    const cvHabit = document.getElementById("cvHabit");
+    function pickHour(e) {
+      if (!habitSim) return;
+      const rect = cvHabit.getBoundingClientRect();
+      const plotW = rect.width - 60 - 16;
+      const x = e.clientX - rect.left - 60;
+      const hr = Math.max(0, Math.min(23, Math.floor((x / plotW) * 24)));
+      if (hr !== selectedHour) {
+        selectedHour = hr;
+        renderStage6();
+        drawHabit();
+        if (mpcSim) {
+          renderStage7();
+          drawMpcCharts();
+        }
+      }
+    }
+    cvHabit.addEventListener("click", pickHour);
+    cvHabit.addEventListener("mousemove", (e) => { if (e.buttons === 1) pickHour(e); });
+
+    // =========================================================================
+    // STAGE 7: 24-Hour Bellman DP MPC Scheduler (exact mirror of mpc_scheduler.py)
+    // =========================================================================
+    const TARIFFS = {
+      solar: [
+        0.11, 0.10, 0.09, 0.09, 0.09, 0.10,
+        0.13, 0.17, 0.19, 0.16, 0.11, 0.06,
+        0.04, 0.03, 0.04, 0.06, 0.11, 0.17,
+        0.24, 0.29, 0.31, 0.28, 0.21, 0.14,
+      ],
+      wind: [
+        0.07, 0.05, 0.04, 0.04, 0.05, 0.07,
+        0.14, 0.20, 0.23, 0.21, 0.19, 0.18,
+        0.17, 0.17, 0.18, 0.19, 0.21, 0.24,
+        0.27, 0.29, 0.28, 0.24, 0.16, 0.10,
+      ],
+      flat: new Array(24).fill(0.18),
+    };
+
+    let mpcSim = null;
+
+    function interp1d(grid, vals, x) {
+      if (x <= grid[0]) return vals[0];
+      const last = grid.length - 1;
+      if (x >= grid[last]) return vals[last];
+      const pos = (x - grid[0]) / (grid[1] - grid[0]);
+      const lo = Math.floor(pos);
+      const frac = pos - lo;
+      return vals[lo] + frac * (vals[lo + 1] - vals[lo]);
+    }
+
+    function runMpcScheduler() {
+      if (!sim || !habitSim) return;
+      const cfg = sim.cfg;
+      const tariffKey = document.getElementById("selTariff").value;
+      const awayMode = document.getElementById("chkAway").checked;
+      const legDue = document.getElementById("chkLegionella").checked;
+
+      const prices = TARIFFS[tariffKey].slice();
+      const H = 24;
+      const dtS = 3600.0;
+      const rTh = sim.rFinal;
+      const cTh = sim.cFinal;
+      const tau = rTh * cTh;
+      const alphaStep = Math.exp(-dtS / tau);
+      const tAmb = cfg.tambModel;
+      const heaterW = cfg.heaterW;
+      const eFullKwh = heaterW / 1000.0;
+      const lambdaComfort = 0.035;
+
+      const probs = awayMode ? new Array(H).fill(0.0) : habitSim.finalArr.slice();
+      const qDrawJ = awayMode
+        ? new Array(H).fill(0.0)
+        : habitSim.expKwhArr.map((kwh) => kwh * 3600000.0);
+
+      // Weekly Legionella disinfection scheduled on the single cheapest hour (skipping hour 0)
+      let legHour = null;
+      if (!awayMode && legDue) {
+        let minP = Infinity;
+        for (let t = 1; t < H; t++) {
+          if (prices[t] < minP) { minP = prices[t]; legHour = t; }
+        }
+      }
+
+      const tempGrid = [];
+      for (let tVal = cfg.tMinEco - 5.0; tVal <= cfg.tMaxSafe + 0.001; tVal += 1.0) {
+        tempGrid.push(tVal);
+      }
+      const nStates = tempGrid.length;
+      const dutyLevels = mode === "kettle"
+        ? [0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12]
+        : [0.0, 0.25, 0.5, 0.75, 1.0];
+      const maxDuty = dutyLevels[dutyLevels.length - 1];
+      const nActions = dutyLevels.length;
+
+      // V[t][s] and policy[t][s]
+      const V = Array.from({ length: H + 1 }, () => new Array(nStates).fill(0.0));
+      const policy = Array.from({ length: H }, () => new Array(nStates).fill(0));
+
+      const avgPrice = prices.reduce((a, b) => a + b, 0) / H;
+      for (let s = 0; s < nStates; s++) {
+        const storedKwh = Math.max(0.0, tempGrid[s] - cfg.tMinEco) * cTh / 3600000.0;
+        V[H][s] = -0.65 * avgPrice * storedKwh;
+      }
+
+      // Backward induction t = H-1 .. 0
+      for (let t = H - 1; t >= 0; t--) {
+        const pDem = probs[t];
+        const qJ = qDrawJ[t];
+        const priceT = prices[t];
+
+        for (let s = 0; s < nStates; s++) {
+          const tCurr = tempGrid[s];
+          let bestVal = Infinity;
+          let bestAct = 0;
+
+          for (let aIdx = 0; aIdx < nActions; aIdx++) {
+            const u = dutyLevels[aIdx];
+            const pNet = heaterW * u - qJ / dtS;
+            const tEq = tAmb + rTh * pNet;
+            const tNextRaw = tEq + (tCurr - tEq) * alphaStep;
+            const tNext = Math.max(tempGrid[0], Math.min(tempGrid[nStates - 1], tNextRaw));
+
+            const elecCost = priceT * eFullKwh * u;
+            const tAvail = 0.5 * (tCurr + tNext);
+            const comfortDef = Math.max(0.0, cfg.tComfort - tAvail);
+            const discomfortCost = lambdaComfort * pDem * comfortDef * comfortDef;
+
+            const floorDef = Math.max(0.0, cfg.tMinEco - tNext);
+            const floorCost = 0.02 * floorDef * floorDef;
+
+            const overExc = Math.max(0.0, tNextRaw - cfg.tMaxSafe);
+            const overheatCost = 0.5 * overExc * overExc;
+
+            let legCost = 0.0;
+            if (legHour !== null && t === legHour) {
+              const legDef = Math.max(0.0, cfg.legTemp - tNext);
+              legCost = 0.25 * legDef * legDef;
+            }
+
+            const totalQ = elecCost + discomfortCost + floorCost + overheatCost + legCost
+              + interp1d(tempGrid, V[t + 1], tNext);
+            if (totalQ < bestVal) {
+              bestVal = totalQ;
+              bestAct = aIdx;
+            }
+          }
+          policy[t][s] = bestAct;
+          V[t][s] = bestVal;
+        }
+      }
+
+      // Forward rollout from t0 = cfg.tComfort
+      const uOpt = new Array(H).fill(0.0);
+      const tTraj = new Array(H + 1).fill(cfg.tComfort);
+      const tTargets = new Array(H).fill(cfg.tMinEco);
+      let mpcCost = 0.0;
+      let mpcKwh = 0.0;
+
+      for (let t = 0; t < H; t++) {
+        // Nearest state index
+        const sIdx = Math.max(0, Math.min(nStates - 1, Math.round(tTraj[t] - tempGrid[0])));
+        const uVal = dutyLevels[policy[t][sIdx]];
+        uOpt[t] = uVal;
+
+        const pNet = heaterW * uVal - qDrawJ[t] / dtS;
+        const tEq = tAmb + rTh * pNet;
+        const tNext = Math.max(cfg.tinlet, Math.min(cfg.tMaxSafe + 2.0, tEq + (tTraj[t] - tEq) * alphaStep));
+        tTraj[t + 1] = tNext;
+
+        tTargets[t] = uVal > 0.01
+          ? Math.max(cfg.tMinEco, Math.min(cfg.tMaxSafe, Math.max(tNext, tTraj[t] + 1.0)))
+          : cfg.tMinEco;
+
+        mpcKwh += eFullKwh * uVal;
+        mpcCost += prices[t] * eFullKwh * uVal;
+      }
+
+      // Baseline dumb thermostat holding cfg.tComfort continuously every hour
+      let dumbCost = 0.0;
+      let dumbKwh = 0.0;
+      const lossWAtComfort = (cfg.tComfort - tAmb) / rTh;
+      for (let t = 0; t < H; t++) {
+        const reqKwh = Math.min(eFullKwh, Math.max(0.0, (lossWAtComfort * dtS + qDrawJ[t]) / 3600000.0));
+        dumbKwh += reqKwh;
+        dumbCost += prices[t] * reqKwh;
+      }
+
+      mpcSim = {
+        cfg, prices, probs, uOpt, tTraj, tTargets, legHour, awayMode, maxDuty,
+        mpcCost, mpcKwh, dumbCost, dumbKwh, tauHours: tau / 3600.0,
+      };
+
+      renderStage7();
+      drawMpcCharts();
+    }
+
+    function renderStage7() {
+      const m = mpcSim;
+      document.getElementById("mpcDumbCost").textContent = `€${m.dumbCost.toFixed(2)} / day`;
+      document.getElementById("mpcDumbKwh").textContent = `${m.dumbKwh.toFixed(2)} kWh held at ${m.cfg.tComfort}°C`;
+      document.getElementById("mpcOptCost").textContent = `€${m.mpcCost.toFixed(2)} / day`;
+      document.getElementById("mpcOptKwh").textContent = `${m.mpcKwh.toFixed(2)} kWh shifted to valleys`;
+
+      const savePct = m.dumbCost > 1e-4 ? ((m.dumbCost - m.mpcCost) / m.dumbCost) * 100.0 : 0.0;
+      document.getElementById("mpcSavings").textContent = `${savePct >= 0 ? "+" : ""}${savePct.toFixed(1)}%`;
+      document.getElementById("mpcSaveNote").textContent = m.awayMode
+        ? "Away mode: tank coasts safely"
+        : m.legHour !== null
+        ? `Includes 70°C cycle at ${String(m.legHour).padStart(2, "0")}:00`
+        : "Price shifting + eco-slumber";
+
+      const h = selectedHour;
+      const hStr = `${String(h).padStart(2, "0")}:00`;
+      const cmd = m.uOpt[h] > 0.01 ? "'H' (Heat ON)" : "'L' (Coast OFF)";
+      document.getElementById("mpcRelayCmd").textContent = cmd;
+      document.getElementById("mpcTargetOut").textContent = `Hour ${hStr} target: ${m.tTargets[h].toFixed(1)} °C`;
+
+      document.getElementById("mpcInspector").innerHTML =
+        `<div><strong>Hour ${hStr}:</strong> ` +
+        `<span class="mono">Price €${m.prices[h].toFixed(2)}/kWh &middot; ` +
+        `p<sub>demand</sub>=${(m.probs[h] * 100).toFixed(0)}% &middot; ` +
+        `Duty u=${(m.uOpt[h] * 100).toFixed(0)}% &rarr; ` +
+        `<strong>T: ${m.tTraj[h].toFixed(1)} &rarr; ${m.tTraj[h + 1].toFixed(1)} °C</strong></span></div>` +
+        `<div class="mono">Target setpoint: <strong>${m.tTargets[h].toFixed(1)} °C</strong></div>`;
+
+      const note = document.getElementById("mpcPhysicsNote");
+      if (mode === "kettle") {
+        note.className = "status-banner warn";
+        note.innerHTML =
+          `<strong>Physics takeaway on the 1.7 L uninsulated kettle (&tau; = ${(m.tauHours * 60).toFixed(0)} min):</strong> ` +
+          `Because the small kettle loses heat rapidly over 1-hour steps, Bellman DP learns not to store heat 6 hours ahead and instead heats just-in-time. ` +
+          `Switch to <strong>80 L Domestic Boiler</strong> in the top bar (&tau; &approx; 60 h) to see full multi-hour solar thermal battery shifting.`;
+      } else {
+        note.className = "status-banner";
+        note.innerHTML =
+          `<strong>Thermal battery behavior on the 80 L insulated boiler (&tau; = ${m.tauHours.toFixed(1)} h):</strong> ` +
+          `Because standby losses are tiny, Bellman DP charges the tank during cheap midday solar or overnight wind valleys and coasts through expensive evening peaks with the heater OFF.`;
+      }
+    }
+
+    function drawMpcCharts() {
+      const m = mpcSim;
+
+      // Top Chart: Temperature trajectory + demand peaks
+      {
+        const canvas = document.getElementById("cvMpcTemp");
+        const { ctx, w, h } = prepCanvas(canvas, 235);
+        const pad = { l: 60, r: 16, t: 16, b: 30 };
+        const plotW = w - pad.l - pad.r;
+        const plotH = h - pad.t - pad.b;
+
+        const yMin = Math.floor((m.cfg.tMinEco - 6) / 5) * 5;
+        const yMax = Math.ceil((m.cfg.tMaxSafe + 4) / 5) * 5;
+        const xPx = (hr) => pad.l + (hr / 24) * plotW;
+        const yPx = (v) => pad.t + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+        drawAxes(ctx, pad, plotW, plotH, 6, 4);
+
+        // Selected hour column
+        const colW = plotW / 24;
+        ctx.fillStyle = "rgba(31, 119, 180, 0.08)";
+        ctx.fillRect(pad.l + selectedHour * colW, pad.t, colW, plotH);
+
+        // Background shower probability bars from Stage 6
+        for (let hr = 0; hr < 24; hr++) {
+          const p = m.probs[hr];
+          if (p <= 0.01) continue;
+          const bh = p * plotH * 0.55;
+          ctx.fillStyle = "rgba(124, 58, 237, 0.16)";
+          ctx.fillRect(pad.l + hr * colW + 1, pad.t + plotH - bh, colW - 2, bh);
+        }
+
+        // Eco floor & baseline thermostat lines
+        ctx.save();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, yPx(m.cfg.tMinEco)); ctx.lineTo(pad.l + plotW, yPx(m.cfg.tMinEco)); ctx.stroke();
+
+        ctx.strokeStyle = "#2ca02c";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, yPx(m.cfg.tComfort)); ctx.lineTo(pad.l + plotW, yPx(m.cfg.tComfort)); ctx.stroke();
+        ctx.restore();
+
+        // Optimal trajectory T(0..24)
+        ctx.beginPath();
+        ctx.strokeStyle = "#1f77b4";
+        ctx.lineWidth = 2.8;
+        for (let hr = 0; hr <= 24; hr++) {
+          if (hr === 0) ctx.moveTo(xPx(hr), yPx(m.tTraj[hr]));
+          else ctx.lineTo(xPx(hr), yPx(m.tTraj[hr]));
+        }
+        ctx.stroke();
+
+        // Legionella star marker if scheduled
+        if (m.legHour !== null) {
+          const lx = xPx(m.legHour + 1);
+          const ly = yPx(m.tTraj[m.legHour + 1]);
+          ctx.fillStyle = "#d62728";
+          ctx.beginPath(); ctx.arc(lx, ly, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.font = "bold 10.5px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("70°C", lx, ly - 10);
+        }
+
+        // Selected hour marker
+        const sx = xPx(selectedHour + 0.5);
+        const sy = yPx(0.5 * (m.tTraj[selectedHour] + m.tTraj[selectedHour + 1]));
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = "#475569";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i <= 4; i++) {
+          const v = yMax - ((yMax - yMin) * i) / 4;
+          ctx.fillText(`${v.toFixed(0)}°C`, pad.l - 7, pad.t + (plotH * i) / 4);
+        }
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (const hr of [0, 4, 8, 12, 16, 20, 24]) {
+          ctx.fillText(`${String(hr).padStart(2, "0")}:00`, xPx(hr), pad.t + plotH + 7);
+        }
+        ctx.save();
+        ctx.translate(15, pad.t + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Water Temp (°C)", 0, 0);
+        ctx.restore();
+      }
+
+      // Bottom Chart: Electricity Price + Optimal Duty Cycle u_t
+      {
+        const canvas = document.getElementById("cvMpcPrice");
+        const { ctx, w, h } = prepCanvas(canvas, 165);
+        const pad = { l: 60, r: 16, t: 14, b: 30 };
+        const plotW = w - pad.l - pad.r;
+        const plotH = h - pad.t - pad.b;
+
+        const maxP = 0.35;
+        const colW = plotW / 24;
+        const xMid = (hr) => pad.l + (hr + 0.5) * colW;
+        const yPrice = (p) => pad.t + plotH - (p / maxP) * plotH;
+
+        drawAxes(ctx, pad, plotW, plotH, 6, 3);
+
+        ctx.fillStyle = "rgba(31, 119, 180, 0.08)";
+        ctx.fillRect(pad.l + selectedHour * colW, pad.t, colW, plotH);
+
+        // Duty cycle orange bars (scaled cleanly to maxDuty)
+        for (let hr = 0; hr < 24; hr++) {
+          const u = m.uOpt[hr];
+          if (u <= 0) continue;
+          const bh = (u / m.maxDuty) * plotH * 0.90;
+          ctx.fillStyle = "rgba(230, 126, 34, 0.55)";
+          ctx.fillRect(pad.l + hr * colW + colW * 0.14, pad.t + plotH - bh, colW * 0.72, bh);
+          ctx.strokeStyle = "#e67e22";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pad.l + hr * colW + colW * 0.14, pad.t + plotH - bh, colW * 0.72, bh);
+        }
+
+        // Price line
+        ctx.beginPath();
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.2;
+        for (let hr = 0; hr < 24; hr++) {
+          if (hr === 0) ctx.moveTo(xMid(hr), yPrice(m.prices[hr]));
+          else ctx.lineTo(xMid(hr), yPrice(m.prices[hr]));
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = "#475569";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i <= 3; i++) {
+          const pv = maxP - (maxP * i) / 3;
+          ctx.fillText(`€${pv.toFixed(2)}`, pad.l - 6, pad.t + (plotH * i) / 3);
+        }
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (const hr of [0, 4, 8, 12, 16, 20, 23]) {
+          ctx.fillText(`${String(hr).padStart(2, "0")}:00`, xMid(hr), pad.t + plotH + 7);
+        }
+        ctx.save();
+        ctx.translate(15, pad.t + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Price (€/kWh)", 0, 0);
+        ctx.restore();
+      }
+    }
+
+    ["selTariff", "chkAway", "chkLegionella"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", runMpcScheduler);
+    });
+
+    [document.getElementById("cvMpcTemp"), document.getElementById("cvMpcPrice")].forEach((cv) => {
+      function pickMpcHour(e) {
+        if (!mpcSim) return;
+        const rect = cv.getBoundingClientRect();
+        const plotW = rect.width - 60 - 16;
+        const x = e.clientX - rect.left - 60;
+        const hr = Math.max(0, Math.min(23, Math.floor((x / plotW) * 24)));
+        if (hr !== selectedHour) {
+          selectedHour = hr;
+          renderStage6();
+          drawHabit();
+          renderStage7();
+          drawMpcCharts();
+        }
+      }
+      cv.addEventListener("click", pickMpcHour);
+      cv.addEventListener("mousemove", (e) => { if (e.buttons === 1) pickMpcHour(e); });
+    });
+
+    setPreset("kettle");
+  </script>
+</body>
+</html>

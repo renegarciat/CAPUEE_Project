@@ -80,7 +80,7 @@ class ThermalTwin1R1C:
         else:
             dt = np.asarray(dt_s, dtype=float)
 
-        valid = dt > 0.5
+        valid = (dt > 0.5) & (dt <= 300.0)
         if draw_mask is not None:
             valid = valid & (~np.asarray(draw_mask, dtype=bool))
 

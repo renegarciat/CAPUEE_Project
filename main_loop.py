@@ -169,11 +169,19 @@ def main() -> None:
                 cmd = decision.command
                 mode_tag = decision.price_tier
             else:
-                # Re-solve 24-hour Bellman DP schedule at the start of every hour (or on first frame)
+                # Refresh 1R1C calibration, retrain habit model, and re-solve 24h Bellman DP every hour
                 if hour_idx != last_plan_hour:
+                    twin_params = engine.update_thermal_twin_from_db()
+                    habit_stats = engine.train_habit_model_from_db()
                     prices_24h = get_24h_price_vector(prices_data, start_hour=hour_idx)
                     co2_24h = get_24h_co2_vector(prices_data, start_hour=hour_idx)
                     engine.plan_next_24h(now, t_current_c=frame.t_water_c, prices_24h=prices_24h, co2_24h=co2_24h)
+                    print(
+                        f"  [EDGE-AI] 1R1C: R_th={twin_params.r_th_k_per_w:.3f} K/W, "
+                        f"C_th={twin_params.c_th_j_per_k / 1000.0:.2f} kJ/K | "
+                        f"Habit ML: {'trained' if habit_stats.get('trained', 0.0) > 0 else 'prior'} "
+                        f"({int(habit_stats.get('samples', 0))} h) | Target: {engine.current_target_c:.1f}°C"
+                    )
                     last_plan_hour = hour_idx
                 cmd = engine.decide_relay_command(now, frame.t_water_c, frame.relay_state)
                 mode_tag = "AWAY" if away_mode else "EDGE_AI"

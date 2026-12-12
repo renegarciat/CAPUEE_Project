@@ -1,0 +1,148 @@
+\chapter{Hardware prototype development}
+% In order to model the water boiler we used a kettle. With the tools and sensors available, we were not able to measure the exact temperature of the water, so we performed our control action on the temperature of the outside wall of the kettle
+
+
+%The relay is in normally open
+
+ 
+\section{Prototype concept}
+The target application of this project is an electric storage water boiler. For
+development and testing, the boiler was replaced by an electric kettle. Both
+consist of a resistive heating element and a volume of water that stores thermal
+energy, so the kettle allows the switching and measurement chain to be tested on
+a small scale, with short heating cycles.
+ 
+The analogy has limits. A kettle is not insulated like a storage tank and
+therefore cools down much faster, and no hot water is drawn from it during normal
+operation as it would be in a household. The thermal behaviour observed on the
+prototype can thus not be transferred directly to a real boiler.
+ 
+\section{System overview}
+The hardware connects a laptop, an ESP32 microcontroller and the kettle
+(Figure~\ref{fig:hw-overview}). The laptop runs the price-based controller and
+sends ON/OFF commands to the ESP32 over a USB serial link. The ESP32 drives a
+relay that switches the 230\,V supply of the kettle, and returns the measured
+temperature, current and relay state to the laptop.
+ 
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners, align=center, minimum width=2.7cm,
+                  minimum height=1cm, font=\small},
+      lab/.style={font=\scriptsize, align=center},
+      >={Stealth}]
+    \node[box] (pc) {Laptop\\(controller)};
+    \node[box, right=1.9cm of pc] (esp) {ESP32};
+    \node[box, right=1.9cm of esp] (relay) {Relay\\(normally open)};
+    \node[box, below=1.6cm of relay] (kettle) {Electric kettle};
+    \node[box, below=1.6cm of esp] (sens) {Current sensor\\and ADS1115};
+    \node[box, below=0.5cm of sens] (temp) {Temperature\\sensor};
+    \draw[<->] (pc) -- node[lab, above] {USB serial} (esp);
+    \draw[->] (esp) -- node[lab, above] {control signal} (relay);
+    \draw[->, very thick] (relay) -- node[lab, right] {230\,V AC} (kettle);
+    \draw[->] (kettle) -- node[lab, above] {current} (sens);
+    \draw[->] (sens) -- node[lab, left] {I\textsuperscript{2}C} (esp);
+    \draw[->] (kettle.south) |- node[lab, below, pos=0.75] {wall temperature} (temp.east);
+    \draw[->] (temp.west) -| ([xshift=-0.5cm]sens.west) |- ([yshift=-3mm]esp.west);
+  \end{tikzpicture}
+  \caption{Block diagram of the hardware prototype.}
+  \label{fig:hw-overview}
+\end{figure}
+ 
+\section{Components}
+\begin{table}[htbp]
+  \centering
+  \begin{tabularx}{\textwidth}{lX}
+    \toprule
+    Component & Function \\
+    \midrule
+    Electric kettle (2000\,W) & Scaled-down model of the storage boiler \\
+    ESP32 with shield & Sensor acquisition, relay control, serial communication \\
+    Relay & Switches the 230\,V AC supply of the kettle \\
+    SCT-013 current transformer & Non-invasive measurement of the heater current \\
+    ADS1115 (16-bit ADC) & Digitises the current sensor signal \\
+    Temperature sensor & Measures the outer wall temperature of the kettle \\
+    Laptop & Runs the control algorithm and logs the data \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Main hardware components. \todo{add exact model numbers and relay rating}}
+  \label{tab:hw-components}
+\end{table}
+ 
+\section{Power switching}
+The kettle is switched by a relay controlled by the digital output D7 of the ESP32.
+The normally open contact is used: if the relay is not energised, for example
+because the control electronics have lost power, the heating circuit stays open.
+This does not protect against all faults, such as welded relay contacts.
+ 
+At a rated power of 2000\,W and a supply voltage of 230\,V, the kettle draws
+approximately 8.7\,A. The relay contacts and the mains wiring must be rated for
+this current with a sufficient margin.
+\todo{state the relay rating and how the mains wiring is insulated and enclosed}
+ 
+\todo{explain how the kettle's own on/off switch is handled, e.g.\ whether it is
+kept in the ON position so that the relay can restart heating}
+ 
+\section{Current and power measurement}
+An SCT-013 current transformer measures the current drawn by the kettle without
+a direct electrical connection to the mains circuit. It is clamped around a
+single conductor, since clamping both live and neutral would cancel the magnetic
+field. Its signal is digitised by an ADS1115 ADC, which communicates with the
+ESP32 via I\textsuperscript{2}C. The design foresees a sampling interval of 1\,ms.
+ 
+The RMS current is calculated from $N$ samples $i_k$ as
+\begin{equation}
+  I_\mathrm{rms} = \sqrt{\frac{1}{N}\sum_{k=1}^{N} i_k^{2}}
+\end{equation}
+after removing any DC offset, and is filtered over a window of 5\,s. Since the
+load is almost purely resistive, the electrical power can be estimated as
+\begin{equation}
+  P \approx V_\mathrm{nom}\, I_\mathrm{rms}, \qquad V_\mathrm{nom} = 230\,\mathrm{V}.
+\end{equation}
+The mains voltage is not measured, so voltage fluctuations directly affect the
+accuracy of the power and energy values.
+\todo{confirm the actual sampling rate (1\,ms would be 1000 samples per second, but the ADS1115 reaches at most 860),
+sensor variant, burden resistor and calibration factor}
+ 
+\section{Temperature measurement}
+With the available tools and sensors, the water temperature could not be measured
+accurately. The sensor was therefore placed on the outer wall of the kettle, and
+the control action is based on this wall temperature $T_\mathrm{wall}$.
+ 
+$T_\mathrm{wall}$ is only an indirect indicator of the water temperature. During
+heating it is expected to be lower than the water temperature and to react with a
+delay, and it depends on the wall material, the sensor contact and the ambient
+conditions. Temperature thresholds defined for water can therefore not be applied
+to $T_\mathrm{wall}$ without calibration.
+\todo{confirm the sensor model (the concept sketches show a DS18B20), mounting method, position and, if available, a comparison
+with a reference thermometer}
+ 
+\section{Embedded safety functions and communication}
+The ESP32 and the laptop communicate over a serial connection at 115\,200\,bit/s.
+The laptop sends \texttt{H} (heater on) or \texttt{L} (heater off); the ESP32
+reports temperature, RMS current and relay state.
+ 
+Two protective functions are foreseen in the firmware, independent of the price
+controller:
+\begin{itemize}
+  \item a temperature cutoff that switches the heater off at 95\,$^\circ$C or above;
+  \item a watchdog that changes to a local fallback behaviour if no communication
+        is received for 60\,s.
+\end{itemize}
+Because the temperature is measured on the outer wall, the water may reach boiling
+point before the sensor reads 95\,$^\circ$C. The cutoff threshold has to account
+for this offset and cannot replace the kettle's built-in protection.
+\todo{confirm that both functions are implemented and tested, give the actual
+threshold, and describe the fallback behaviour}
+ 
+\section{Limitations and possible improvements}
+\begin{itemize}
+  \item A waterproof or food-safe immersion probe would allow the water
+        temperature to be measured directly.
+  \item The prototype has no flow sensor, so hot water consumption cannot be measured.
+  \item Measuring the mains voltage would improve the accuracy of the power values.
+  \item A real application requires an insulated storage tank, switching hardware
+        rated for its power, and certified temperature protection.
+\end{itemize}
+ 
+\todo{insert a photo of the assembled prototype and a wiring diagram}

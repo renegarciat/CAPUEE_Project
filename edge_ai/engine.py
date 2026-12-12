@@ -136,18 +136,20 @@ class EdgeAIEngine:
         if len(telem) < 24:
             return {"trained": 0.0, "samples": 0.0}
 
-        t_start = datetime.fromisoformat(telem[0]["timestamp"]).replace(minute=0, second=0, microsecond=0)
-        t_end = datetime.fromisoformat(telem[-1]["timestamp"]).replace(minute=0, second=0, microsecond=0)
-        n_hours = int((t_end - t_start).total_seconds() // 3600) + 1
-        if n_hours < 24:
-            return {"trained": 0.0, "samples": float(n_hours)}
+        hours = sorted(
+            {
+                datetime.fromisoformat(r["timestamp"]).replace(minute=0, second=0, microsecond=0)
+                for r in telem
+            }
+        )
+        if len(hours) < 24:
+            return {"trained": 0.0, "samples": float(len(hours))}
 
         draw_map: Dict[datetime, float] = {}
         for d in draws:
             h_key = datetime.fromisoformat(d["timestamp"]).replace(minute=0, second=0, microsecond=0)
             draw_map[h_key] = draw_map.get(h_key, 0.0) + float(d["est_energy_kwh"])
 
-        hours = [t_start + timedelta(hours=i) for i in range(n_hours)]
         y = np.array([1.0 if h in draw_map else 0.0 for h in hours], dtype=float)
         energies = np.array([draw_map.get(h, 0.0) for h in hours], dtype=float)
         return self.forecaster.fit(hours, y, draw_energies_kwh=energies)

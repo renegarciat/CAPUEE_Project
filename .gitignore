@@ -88,3 +88,30 @@ data/*.json
 electricity_prices.csv
 
 course_content/
+
+# LaTeX temporary build artifacts
+*.aux
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.synctex(busy)
+*.toc
+*.lof
+*.lot
+*.lol
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.idx
+*.ilg
+*.ind
+*.nav
+*.snm
+*.vrb
+*.dvi
+*.xdv
+*.thm
+*.brf
+*.pdfsync
+_minted*/
