@@ -746,9 +746,15 @@
         </div>
       </div>
 
-      <div class="slider-item">
-        <label>Sample <em>k</em> and time <em>t</em> <span id="valTime" class="slider-val">k = 20  |  t = 18:01:40</span></label>
-        <input id="slTime" type="range" min="0" max="239" step="1" value="20" />
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 18px;">
+        <div class="slider-item">
+          <label>Sample <em>k</em> and time <em>t</em> <span id="valTime" class="slider-val">k = 20  |  t = 18:01:40</span></label>
+          <input id="slTime" type="range" min="0" max="239" step="1" value="20" />
+        </div>
+        <div class="slider-item">
+          <label>Sensor Noise <em>&sigma;<sub>T</sub></em> <span id="valNoise" class="slider-val">0.00 °C</span></label>
+          <input id="slNoise" type="range" min="0.00" max="0.25" step="0.01" value="0.00" />
+        </div>
       </div>
     </div>
 
@@ -759,7 +765,7 @@
         <h2>Data Collection</h2>
       </div>
       <p class="stage-intro">
-        Every 5 seconds the MCU samples the temperature and current, and sends the information through bluetooth to a computer. The computer then stores the data and computes electrical power. <span class="code-tag">telemetry</span> SQLite table.
+        Every 5 seconds the MCU samples the temperature and current, and sends the information through bluetooth to a computer. The computer then stores the data and computes electrical power.
       </p>
 
       <div class="measure-grid">
@@ -767,7 +773,7 @@
 
           <ul class="var-list">
             <li><span><span class="code-tag">t_water_c</span> Measured water temp</span></li>
-            <li><span><span class="code-tag">i_rms_a</span> Measured AC current</span></strong></li>
+            <li><span><span class="code-tag">i_rms_a</span> Measured AC current</span></li>
             <li><span><span class="code-tag">power_w</span> Estimated power </span></li>
           </ul>
         </div>
@@ -1285,11 +1291,10 @@
 
     function runSimulation() {
       const cfg = PRESETS[mode];
-      // Ideal plant: true tank equals the datasheet preset, room temperature matches the model, no sensor noise
       const vTrue = cfg.volInit;
       const rTrue = cfg.rthInit;
       const tambActual = cfg.tambModel;
-      const noiseStd = 0.0;
+      const noiseStd = parseFloat(document.getElementById("slNoise").value);
       const includeShower = document.getElementById("chkShower").checked;
       const useFilter = document.getElementById("chkFilter").checked;
 
@@ -1506,7 +1511,9 @@
 
     function renderUI() {
       const { cfg } = sim;
-      document.getElementById("lblTambConst").textContent = `${cfg.tambModel.toFixed(1)} °C`;
+      const lblTamb = document.getElementById("lblTambConst");
+      if (lblTamb) lblTamb.textContent = `${cfg.tambModel.toFixed(1)} °C`;
+      document.getElementById("valNoise").textContent = `${sim.noiseStd.toFixed(2)} °C`;
       document.getElementById("tblWindowTag").textContent = `dt = ${cfg.dtS} s`;
 
       renderStoredTable();
@@ -1526,10 +1533,12 @@
       const start = Math.max(0, Math.min(n - 5, selectedK - 2));
       const end = Math.min(n, start + 6);
 
-      // Update raw frame pill to show row selectedK
+      // Update raw frame pill if present
       const k = selectedK;
-      document.getElementById("rawFrame").textContent =
-        `${sim.tMeas[k].toFixed(2)};${sim.iRms[k].toFixed(2)};${sim.relay[k]}`;
+      const rawFrame = document.getElementById("rawFrame");
+      if (rawFrame) {
+        rawFrame.textContent = `${sim.tMeas[k].toFixed(2)};${sim.iRms[k].toFixed(2)};${sim.relay[k]}`;
+      }
 
       const slTime = document.getElementById("slTime");
       slTime.max = n - 1;
@@ -2142,6 +2151,7 @@
       document.getElementById("btnKettle").classList.toggle("active", mode === "kettle");
       document.getElementById("btnBoiler").classList.toggle("active", mode === "boiler");
 
+      document.getElementById("slNoise").value = 0.00;
       document.getElementById("chkShower").checked = true;
       document.getElementById("chkFilter").checked = true;
       selectedK = mode === "kettle" ? 20 : 108;
@@ -2152,7 +2162,7 @@
     document.getElementById("btnKettle").addEventListener("click", () => setPreset("kettle"));
     document.getElementById("btnBoiler").addEventListener("click", () => setPreset("boiler"));
     document.getElementById("btnReset").addEventListener("click", () => setPreset(mode));
-    ["chkShower", "chkFilter"].forEach((id) => {
+    ["slNoise", "chkShower", "chkFilter"].forEach((id) => {
       document.getElementById(id).addEventListener("input", runSimulation);
       document.getElementById(id).addEventListener("change", runSimulation);
     });
