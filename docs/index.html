@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Thermal Storage: Interactive System Explorable</title>
+  <title>Smart Thermal Storage: System Explorable</title>
   <style>
     :root {
       --bg: #2f3744;
@@ -260,9 +260,6 @@
       text-align: center;
     }
 
-    .frame-pill .t-col { color: #60a5fa; }
-    .frame-pill .i-col { color: #fbbf24; }
-    .frame-pill .u-col { color: #4ade80; }
 
     .var-list {
       margin: 0;
@@ -715,11 +712,8 @@
 <body>
   <div class="page">
     <header id="top">
-      <h1>Smart Thermal Storage: Interactive System Explorable</h1>
+      <h1>Smart Thermal Storage: System Explorable</h1>
       <p class="lead">
-        An end-to-end walkthrough of how we turn a domestic electric water heater into a price-aware thermal battery,
-        validated on a 1.7 L benchtop kettle: from 5-second ESP32 sensor frames to online 1R1C calibration,
-        sensorless shower detection, habit forecasting, and 24-hour Bellman Dynamic Programming optimization.
       </p>
       <nav class="stage-nav" aria-label="Pipeline stages">
         <a class="nav-pill" href="#stage1">1. Sensors &amp; Storage</a>
@@ -748,28 +742,13 @@
             <input id="chkFilter" type="checkbox" checked />
             Filter shower outliers
           </label>
-          <button id="btnNoise" class="mini-btn" type="button">New Noise</button>
           <button id="btnReset" class="mini-btn" type="button">Reset</button>
         </div>
       </div>
 
-      <div class="sliders-grid">
-        <div class="slider-item">
-          <label>True Volume <em>V</em> <span id="valVol" class="slider-val">1.70 L</span></label>
-          <input id="slVol" type="range" min="1.0" max="2.5" step="0.05" value="1.70" />
-        </div>
-        <div class="slider-item">
-          <label>True Insulation <em>R<sub>th</sub></em> <span id="valRth" class="slider-val">0.35 K/W</span></label>
-          <input id="slRth" type="range" min="0.15" max="0.70" step="0.01" value="0.35" />
-        </div>
-        <div class="slider-item">
-          <label>Actual Room <em>T<sub>amb</sub></em> <span id="valTamb" class="slider-val">21.0 °C</span></label>
-          <input id="slTamb" type="range" min="10" max="32" step="0.5" value="21.0" />
-        </div>
-        <div class="slider-item">
-          <label>Sensor Noise <em>&sigma;<sub>T</sub></em> <span id="valNoise" class="slider-val">0.05 °C</span></label>
-          <input id="slNoise" type="range" min="0.00" max="0.25" step="0.01" value="0.05" />
-        </div>
+      <div class="slider-item">
+        <label>Sample <em>k</em> and time <em>t</em> <span id="valTime" class="slider-val">k = 20  |  t = 18:01:40</span></label>
+        <input id="slTime" type="range" min="0" max="239" step="1" value="20" />
       </div>
     </div>
 
@@ -777,31 +756,19 @@
     <section id="stage1" class="stage">
       <div class="stage-head">
         <span class="stage-num">1</span>
-        <h2>What We Measure and What We Store</h2>
+        <h2>Data Collection</h2>
       </div>
       <p class="stage-intro">
-        The ESP32 does not run any math for the thermal model. Every 5 seconds it reads the temperature probe (LM35)
-        and current probe (SCT-013), sends one short line over USB, and Python computes electrical power and stores
-        each row in our local <span class="code-tag">telemetry</span> SQLite table.
+        Every 5 seconds the MCU samples the temperature and current, and sends the information through bluetooth to a computer. The computer then stores the data and computes electrical power. <span class="code-tag">telemetry</span> SQLite table.
       </p>
 
       <div class="measure-grid">
         <div class="sensor-box">
-          <div>
-            <div style="font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 6px;">
-              RAW USB SERIAL FRAME (EVERY 5 s)
-            </div>
-            <div id="rawFrame" class="frame-pill">
-              <span class="t-col">74.82</span>;<span class="i-col">8.70</span>;<span class="u-col">1</span>
-            </div>
-          </div>
 
           <ul class="var-list">
-            <li><span><span class="code-tag">t_water_c</span> Measured water temp</span><strong class="mono">LM35 + ADC</strong></li>
-            <li><span><span class="code-tag">i_rms_a</span> Measured AC current</span><strong class="mono">SCT-013</strong></li>
-            <li><span><span class="code-tag">power_w</span> Computed <span class="mono">230 * i_rms_a</span></span><strong class="mono">0 or ~2000 W</strong></li>
-            <li><span><span class="code-tag">relay_state</span> Heater ON/OFF</span><strong class="mono">1 or 0</strong></li>
-            <li><span><span class="code-tag">t_ambient_c</span> Assumed constant</span><strong id="lblTambConst" class="mono">21.0 °C</strong></li>
+            <li><span><span class="code-tag">t_water_c</span> Measured water temp</span></li>
+            <li><span><span class="code-tag">i_rms_a</span> Measured AC current</span></strong></li>
+            <li><span><span class="code-tag">power_w</span> Estimated power </span></li>
           </ul>
         </div>
 
@@ -1318,10 +1285,11 @@
 
     function runSimulation() {
       const cfg = PRESETS[mode];
-      const vTrue = parseFloat(document.getElementById("slVol").value);
-      const rTrue = parseFloat(document.getElementById("slRth").value);
-      const tambActual = parseFloat(document.getElementById("slTamb").value);
-      const noiseStd = parseFloat(document.getElementById("slNoise").value);
+      // Ideal plant: true tank equals the datasheet preset, room temperature matches the model, no sensor noise
+      const vTrue = cfg.volInit;
+      const rTrue = cfg.rthInit;
+      const tambActual = cfg.tambModel;
+      const noiseStd = 0.0;
       const includeShower = document.getElementById("chkShower").checked;
       const useFilter = document.getElementById("chkFilter").checked;
 
@@ -1538,10 +1506,6 @@
 
     function renderUI() {
       const { cfg } = sim;
-      document.getElementById("valVol").textContent = `${sim.vTrue.toFixed(mode === "kettle" ? 2 : 0)} L`;
-      document.getElementById("valRth").textContent = `${sim.rTrue.toFixed(2)} K/W`;
-      document.getElementById("valTamb").textContent = `${sim.tambActual.toFixed(1)} °C`;
-      document.getElementById("valNoise").textContent = `${sim.noiseStd.toFixed(2)} °C`;
       document.getElementById("lblTambConst").textContent = `${cfg.tambModel.toFixed(1)} °C`;
       document.getElementById("tblWindowTag").textContent = `dt = ${cfg.dtS} s`;
 
@@ -1564,10 +1528,13 @@
 
       // Update raw frame pill to show row selectedK
       const k = selectedK;
-      document.getElementById("rawFrame").innerHTML =
-        `<span class="t-col">${sim.tMeas[k].toFixed(2)}</span>;` +
-        `<span class="i-col">${sim.iRms[k].toFixed(2)}</span>;` +
-        `<span class="u-col">${sim.relay[k]}</span>`;
+      document.getElementById("rawFrame").textContent =
+        `${sim.tMeas[k].toFixed(2)};${sim.iRms[k].toFixed(2)};${sim.relay[k]}`;
+
+      const slTime = document.getElementById("slTime");
+      slTime.max = n - 1;
+      slTime.value = k;
+      document.getElementById("valTime").textContent = `k = ${k}  |  t = ${fmtTime(k, sim.cfg.dtS)}`;
 
       let html = "";
       for (let i = start; i < end; i++) {
@@ -2175,13 +2142,6 @@
       document.getElementById("btnKettle").classList.toggle("active", mode === "kettle");
       document.getElementById("btnBoiler").classList.toggle("active", mode === "boiler");
 
-      const slVol = document.getElementById("slVol");
-      slVol.min = cfg.volMin; slVol.max = cfg.volMax; slVol.step = cfg.volStep; slVol.value = cfg.volInit;
-      const slRth = document.getElementById("slRth");
-      slRth.min = cfg.rthMin; slRth.max = cfg.rthMax; slRth.step = cfg.rthStep; slRth.value = cfg.rthInit;
-
-      document.getElementById("slTamb").value = cfg.tambModel;
-      document.getElementById("slNoise").value = mode === "kettle" ? 0.05 : 0.02;
       document.getElementById("chkShower").checked = true;
       document.getElementById("chkFilter").checked = true;
       selectedK = mode === "kettle" ? 20 : 108;
@@ -2192,14 +2152,15 @@
     document.getElementById("btnKettle").addEventListener("click", () => setPreset("kettle"));
     document.getElementById("btnBoiler").addEventListener("click", () => setPreset("boiler"));
     document.getElementById("btnReset").addEventListener("click", () => setPreset(mode));
-    document.getElementById("btnNoise").addEventListener("click", () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      runSimulation();
-    });
-
-    ["slVol", "slRth", "slTamb", "slNoise", "chkShower", "chkFilter"].forEach((id) => {
+    ["chkShower", "chkFilter"].forEach((id) => {
       document.getElementById(id).addEventListener("input", runSimulation);
       document.getElementById(id).addEventListener("change", runSimulation);
+    });
+
+    document.getElementById("slTime").addEventListener("input", (e) => {
+      if (!sim) return;
+      selectedK = parseInt(e.target.value, 10);
+      syncSelected();
     });
 
     // Click or drag on timeline OR residual plot to select any pair (k -> k+1) across all 5 stages
@@ -2216,12 +2177,28 @@
         syncSelected();
       }
     }
-    [cvTimeline, cvResidual].forEach((cv) => {
-      cv.addEventListener("click", (e) => pickFromAxis(cv, e));
-      cv.addEventListener("mousemove", (e) => {
-        if (e.buttons === 1) pickFromAxis(cv, e);
+    // Pointer-capture drag: press anywhere on the chart and keep dragging, even outside the canvas
+    function makeDraggable(canvas, handler) {
+      let dragging = false;
+      canvas.style.touchAction = "none";
+      canvas.style.cursor = "ew-resize";
+      canvas.style.userSelect = "none";
+      canvas.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        canvas.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        handler(e);
       });
-    });
+      canvas.addEventListener("pointermove", (e) => {
+        if (dragging) handler(e);
+      });
+      const stop = () => { dragging = false; };
+      canvas.addEventListener("pointerup", stop);
+      canvas.addEventListener("pointercancel", stop);
+      canvas.addEventListener("dragstart", (e) => e.preventDefault());
+    }
+
+    [cvTimeline, cvResidual].forEach((cv) => makeDraggable(cv, (e) => pickFromAxis(cv, e)));
 
     window.addEventListener("resize", () => {
       if (sim) {
@@ -2648,8 +2625,7 @@
         }
       }
     }
-    cvHabit.addEventListener("click", pickHour);
-    cvHabit.addEventListener("mousemove", (e) => { if (e.buttons === 1) pickHour(e); });
+    makeDraggable(cvHabit, pickHour);
 
     // =========================================================================
     // STAGE 7: 24-Hour Bellman DP MPC Scheduler (exact mirror of mpc_scheduler.py)
@@ -3050,8 +3026,7 @@
           drawMpcCharts();
         }
       }
-      cv.addEventListener("click", pickMpcHour);
-      cv.addEventListener("mousemove", (e) => { if (e.buttons === 1) pickMpcHour(e); });
+      makeDraggable(cv, pickMpcHour);
     });
 
     setPreset("kettle");
