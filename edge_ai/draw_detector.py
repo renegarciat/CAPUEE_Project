@@ -21,12 +21,14 @@ class SensorlessDrawDetector:
     Detects hot-water usage events (showers, dishwashing) without a plumbing flow meter.
 
     Principle:
-    While the heating element is OFF (relay_state == 0), a water tank cools slowly at a
-    predictable exponential standby rate:
-        (dT/dt)_standby = -(T_water - T_amb) / (R_th * C_th)
+    For any active relay state u in {0, 1}, a water tank with no hot-water draw follows
+    a predictable 1R1C temperature slope:
+        (dT/dt)_expected = (P_heater * u) / C_th - (T_water - T_amb) / (R_th * C_th)
 
-    When hot water leaves the tank and cold tap water enters, T_water drops much faster
-    than standby cooling. Grouping consecutive anomalous cooling ticks yields a clean
+    Both the measured temperature and the expected slope pass through the same EMA filter
+    so relay 0 <-> 1 transitions stay flat near zero residual. When hot water leaves the
+    tank and cold tap water enters, the residual drops sharply below a negative threshold
+    (whether the heater is ON or OFF). Grouping consecutive anomalous ticks yields a clean
     DrawEvent with estimated thermal energy (kWh) and volume (liters).
     """
 

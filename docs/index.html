@@ -750,6 +750,64 @@
     }
 
     footer a:hover { text-decoration: underline; }
+  
+    /* Stage 1 Live Hardware-to-DB Animation */
+    .flow-anim-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+
+    @keyframes espPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+
+    @keyframes bubbleRise {
+      0% { transform: translateY(0px); opacity: 0; }
+      25% { opacity: 0.75; }
+      100% { transform: translateY(-48px); opacity: 0; }
+    }
+
+    @keyframes showerFall {
+      0% { transform: translateY(0px); opacity: 0.95; }
+      100% { transform: translateY(24px); opacity: 0; }
+    }
+
+    @keyframes coilGlow {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.85; }
+    }
+
+    @keyframes waveShift {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(-6px); }
+    }
+
+    .anim-led {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: espPulse 1.4s ease-in-out infinite;
+    }
+
+    .anim-coil-glow {
+      animation: coilGlow 1.3s ease-in-out infinite;
+    }
+
+    .anim-wave {
+      animation: waveShift 2.6s ease-in-out infinite;
+    }
+
+    .anim-bubble-1 { animation: bubbleRise 1.6s linear infinite; }
+    .anim-bubble-2 { animation: bubbleRise 2.1s linear 0.5s infinite; }
+    .anim-bubble-3 { animation: bubbleRise 1.8s linear 1.0s infinite; }
+
+    .anim-drop-1 { animation: showerFall 0.75s linear infinite; }
+    .anim-drop-2 { animation: showerFall 0.75s linear 0.25s infinite; }
+    .anim-drop-3 { animation: showerFall 0.75s linear 0.50s infinite; }
   </style>
 </head>
 <body>
@@ -789,17 +847,24 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 18px; align-items: end;">
+      <div style="display: grid; grid-template-columns: 2fr auto 1fr; gap: 16px; align-items: end;">
         <div class="slider-item">
-          <label>Sample <em>k</em> and time <em>t</em> <span id="valTime" class="slider-val">k = 20  |  t = 17:51:40</span></label>
+          <label>Sample <em>k</em> and time <em>t</em> <span id="valTime" class="slider-val">k = 10  |  t = 17:56:50</span></label>
           <div style="display: flex; align-items: center; gap: 10px;">
             <button id="btnPlay" class="mini-btn" type="button" style="min-width: 72px; background: var(--blue); color: #fff; border-color: var(--blue);">&#9654; Play</button>
-            <input id="slTime" type="range" min="0" max="239" step="1" value="20" style="flex: 1;" />
+            <input id="slTime" type="range" min="0" max="100" step="1" value="10" style="flex: 1;" />
           </div>
         </div>
         <div class="slider-item">
-          <label>Sensor Noise <em>&sigma;<sub>T</sub></em> <span id="valNoise" class="slider-val">0.00 °C</span></label>
-          <input id="slNoise" type="range" min="0.00" max="0.25" step="0.01" value="0.00" />
+          <label style="margin-bottom: 5px;">Speed</label>
+          <div class="seg-group" role="group" aria-label="Playback speed">
+            <button id="btnSpeedNormal" class="seg-btn active" type="button" style="padding: 4px 10px; font-size: 0.78rem;">Normal</button>
+            <button id="btnSpeedFast" class="seg-btn" type="button" style="padding: 4px 10px; font-size: 0.78rem;">Fast</button>
+          </div>
+        </div>
+        <div class="slider-item">
+          <label>Sensor Noise <em>&sigma;<sub>T</sub></em> <span id="valNoise" class="slider-val">0.04 °C</span></label>
+          <input id="slNoise" type="range" min="0.00" max="0.25" step="0.01" value="0.04" />
         </div>
       </div>
     </div>
@@ -811,63 +876,270 @@
         <h2>Data Acquisition and Storage</h2>
       </div>
       <p class="stage-intro">
-        Every 5 seconds, the microcontroller sends water temperature, AC current, and relay state over USB to the
-        local computer. Once per day, the computer also fetches Spain's 24-hour PVPC electricity prices from the
-        Red El&eacute;ctrica (REE) API. Python computes electrical power and step cost, then saves all measurements,
-        detected showers, and hourly model updates into three tables inside our local SQLite database
-        (<span class="code-tag">data/history.db</span>, with <span class="code-tag">telemetry</span> mirrored to CSV).
+        Every 5 seconds, the microcontroller measures water temperature and AC current and sends them over USB
+        to the local computer, which also downloads Spain's 24-hour PVPC electricity prices once per day from
+        Red El&eacute;ctrica (REE). Rather than relying on fixed datasheet guesses, we maintain a live 1R1C
+        mathematical model of the plant that updates every hour from real measurements. All data is logged into
+        three append-only SQLite tables in <span class="code-tag">data/history.db</span>:
+        <span class="code-tag">telemetry</span> (5 s readings, power, and step cost),
+        <span class="code-tag">water_draws</span> (detected showers used to learn user habits), and
+        <span class="code-tag">thermal_params</span> (the hourly calibrated parameters of our plant model).
       </p>
 
-      <!-- Clean Inline Data Flow Diagram -->
-      <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; overflow-x: auto;">
-        <svg viewBox="0 0 880 150" style="width: 100%; min-width: 620px; height: auto; display: block;" role="img" aria-label="Data acquisition and SQLite storage flow">
+      <!-- Animated Plant -> ESP32 -> PC -> SQLite Diagram -->
+      <div class="flow-anim-card">
+        <svg id="stage1Svg" viewBox="0 0 1000 250" style="width: 100%; min-width: 720px; height: auto; display: block;" role="img" aria-label="Animated closed-loop diagram of boiler plant, ESP32 MCU, REE API, local computer, and SQLite storage">
           <defs>
-            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <marker id="arrFwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
             </marker>
+            <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f77b4" />
+            </marker>
+            <marker id="arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#e67e22" />
+            </marker>
+            <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2ca02c" />
+            </marker>
+
+            <!-- Clip water neatly inside the boiler tank -->
+            <clipPath id="tankInnerClip">
+              <rect x="34" y="42" width="90" height="108" rx="12" />
+            </clipPath>
+
+            <!-- Reusable motion paths for packet flow -->
+            <path id="pathSensor" d="M 196 68 L 252 68" />
+            <path id="pathUsbUp" d="M 412 78 L 490 78" />
+            <path id="pathUsbDown" d="M 490 112 L 412 112" />
+            <path id="pathRee" d="M 588 188 L 588 150" />
+            <path id="pathDb" d="M 686 94 L 752 94" />
           </defs>
 
-          <!-- Source 1: MCU -->
-          <rect x="8" y="10" width="215" height="60" rx="8" fill="#eff6ff" stroke="#1f77b4" stroke-width="1.5" />
-          <text x="115" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">MCU (every 5 s via USB)</text>
-          <text x="115" y="48" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#1e3a8a">t_water_c, i_rms_a, relay_state</text>
+          <!-- =========================================================
+               1. PLANT: BOILER / KETTLE + ELECTRIC HEATER
+               ========================================================= -->
+          <g id="nodePlant">
+            <!-- Hot-water outlet pipe + shower nozzle (facing left, clear of sensor badges) -->
+            <path d="M 54 38 L 54 18 L 16 18 L 16 26" fill="none" stroke="#64748b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M 8 26 L 24 26 L 20 32 L 12 32 Z" fill="#475569" />
 
-          <!-- Source 2: REE API -->
-          <rect x="8" y="82" width="215" height="58" rx="8" fill="#fff7ed" stroke="#e67e22" stroke-width="1.5" />
-          <text x="115" y="103" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">REE Market API (hourly)</text>
-          <text x="115" y="121" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#9a3412">price_eur_kwh (PVPC)</text>
+            <!-- Animated shower droplets (visible only during shower draw) -->
+            <g id="animShowerDrops" style="display: none;">
+              <circle class="anim-drop-1" cx="12" cy="37" r="2.2" fill="#3b82f6" />
+              <circle class="anim-drop-2" cx="16" cy="37" r="2.2" fill="#2563eb" />
+              <circle class="anim-drop-3" cx="20" cy="37" r="2.2" fill="#60a5fa" />
+            </g>
 
-          <!-- Arrows to PC -->
-          <path d="M 223 40 L 285 62" stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#arr)" />
-          <path d="M 223 111 L 285 88" stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#arr)" />
+            <!-- Insulated tank shell -->
+            <rect x="28" y="36" width="102" height="120" rx="16" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+            <rect x="34" y="42" width="90" height="108" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
 
-          <!-- Center: Local PC -->
-          <rect x="290" y="22" width="255" height="106" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" />
-          <text x="417" y="44" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Local Computer (Python)</text>
-          <text x="417" y="65" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#334155">power_w = 230 &times; i_rms_a</text>
-          <text x="417" y="83" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#334155">step_cost_eur = kWh &times; price</text>
-          <text x="417" y="101" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#334155">t_target_c, mode</text>
-          <text x="417" y="118" text-anchor="middle" font-size="10" fill="#64748b">Commits each row immediately</text>
+            <!-- Water fill + animated wave -->
+            <g clip-path="url(#tankInnerClip)">
+              <rect id="animWaterFill" x="30" y="60" width="98" height="94" fill="#fb923c" fill-opacity="0.34" style="transition: fill 0.35s ease;" />
+              <path id="animWaterWave" class="anim-wave" d="M 28 60 Q 45 55 62 60 T 96 60 T 132 60 L 132 70 L 28 70 Z" fill="#fb923c" fill-opacity="0.45" style="transition: fill 0.35s ease;" />
 
-          <!-- Arrows to SQLite -->
-          <path d="M 545 75 L 605 75" stroke="#64748b" stroke-width="1.8" fill="none" marker-end="url(#arr)" />
+              <!-- Rising micro-bubbles when heater is ON -->
+              <g id="animBubbles">
+                <circle class="anim-bubble-1" cx="56" cy="126" r="2.3" fill="#ffffff" />
+                <circle class="anim-bubble-2" cx="78" cy="130" r="2.8" fill="#ffffff" />
+                <circle class="anim-bubble-3" cx="100" cy="126" r="2.1" fill="#ffffff" />
+              </g>
+            </g>
 
-          <!-- Right: SQLite DB -->
-          <rect x="610" y="14" width="262" height="122" rx="10" fill="#f0fdf4" stroke="#2ca02c" stroke-width="1.6" />
-          <text x="741" y="36" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14532d">SQLite: data/history.db</text>
-          <rect x="626" y="46" width="230" height="22" rx="5" fill="#ffffff" stroke="#bbf7d0" />
-          <text x="741" y="61" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#0f172a">1. telemetry (every 5 s + CSV)</text>
-          <rect x="626" y="74" width="230" height="22" rx="5" fill="#ffffff" stroke="#bbf7d0" />
-          <text x="741" y="89" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#0f172a">2. water_draws (per shower)</text>
-          <rect x="626" y="102" width="230" height="22" rx="5" fill="#ffffff" stroke="#bbf7d0" />
-          <text x="741" y="117" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#0f172a">3. thermal_params (hourly)</text>
+            <!-- Electric heating element coil at bottom of tank -->
+            <path id="animHeaterGlow" class="anim-coil-glow" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#f97316" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+            <path id="animHeaterCoil" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#ea580c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="transition: stroke 0.2s;" />
+
+            <!-- Temperature probe into tank -->
+            <line x1="112" y1="68" x2="140" y2="68" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="112" cy="68" r="3" fill="#0f172a" />
+            <rect x="138" y="55" width="58" height="24" rx="5" fill="#eff6ff" stroke="#1f77b4" stroke-width="1.2" />
+            <text id="animPlantTemp" x="167" y="71" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#1e3a8a">75.0°C</text>
+
+            <!-- Current / power badge on heater lead -->
+            <line x1="110" y1="128" x2="140" y2="128" stroke="#475569" stroke-width="2.2" />
+            <rect x="138" y="116" width="58" height="24" rx="5" fill="#fff7ed" stroke="#e67e22" stroke-width="1.2" />
+            <text id="animPlantAmp" x="167" y="132" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#9a3412">8.70 A</text>
+
+            <text id="animPlantTitle" x="82" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Boiler/Kettle</text>
+          </g>
+
+          <!-- Continuous sensor wire: Plant -> ESP32 (no moving dots: continuous fast sampling) -->
+          <use href="#pathSensor" stroke="#1f77b4" stroke-width="2.2" fill="none" marker-end="url(#arrBlue)" />
+          <text x="224" y="60" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e40af">T, I</text>
+
+          <!-- AC Mains Power -> Relay Switch -> Heater Coil (controlled by ESP32 GPIO D7) -->
+          <g id="nodeAcRelay">
+            <!-- 230V AC Source -->
+            <circle cx="78" cy="218" r="19" fill="#fef2f2" stroke="#d62728" stroke-width="1.6" />
+            <text x="78" y="216" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#991b1b">230V</text>
+            <text x="78" y="227" text-anchor="middle" font-size="8.5" font-family="monospace" font-weight="700" fill="#991b1b">~ AC</text>
+
+            <!-- AC feed wire into Relay -->
+            <line x1="97" y1="218" x2="178" y2="218" stroke="#dc2626" stroke-width="2.4" />
+
+            <!-- Relay housing -->
+            <rect id="animRelayBox" x="178" y="196" width="76" height="44" rx="7" fill="#fff7ed" stroke="#e67e22" stroke-width="1.6" />
+            <text x="216" y="209" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9a3412">RELAY</text>
+            <!-- Switch contact terminals -->
+            <circle cx="196" cy="226" r="3" fill="#0f172a" />
+            <circle cx="236" cy="226" r="3" fill="#0f172a" />
+            <!-- Moving contact arm (closed when ON, tilted open when OFF) -->
+            <line id="animRelayArm" x1="196" y1="226" x2="236" y2="226" stroke="#ea580c" stroke-width="2.8" stroke-linecap="round" />
+
+            <!-- Switched AC wire from Relay up to current clamp & heater -->
+            <path id="animAcOutWire" d="M 254 218 L 266 218 L 266 146 L 167 146 L 167 140" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" />
+
+            <!-- Control wire from ESP32 down to Relay coil -->
+            <path d="M 284 156 L 284 182 L 216 182 L 216 196" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrFwd)" />
+            <text x="252" y="177" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#475569">relay u</text>
+          </g>
+
+          <!-- =========================================================
+               2. MCU: ESP32 DEVKIT
+               ========================================================= -->
+          <g id="nodeEsp32">
+            <!-- Header pins (top & bottom) -->
+            <g fill="#f59e0b">
+              <rect x="266" y="34" width="6" height="5" rx="1" /><rect x="278" y="34" width="6" height="5" rx="1" />
+              <rect x="290" y="34" width="6" height="5" rx="1" /><rect x="302" y="34" width="6" height="5" rx="1" />
+              <rect x="314" y="34" width="6" height="5" rx="1" /><rect x="326" y="34" width="6" height="5" rx="1" />
+              <rect x="338" y="34" width="6" height="5" rx="1" /><rect x="350" y="34" width="6" height="5" rx="1" />
+              <rect x="362" y="34" width="6" height="5" rx="1" /><rect x="374" y="34" width="6" height="5" rx="1" />
+              <rect x="266" y="151" width="6" height="5" rx="1" /><rect x="278" y="151" width="6" height="5" rx="1" />
+              <rect x="290" y="151" width="6" height="5" rx="1" /><rect x="302" y="151" width="6" height="5" rx="1" />
+              <rect x="314" y="151" width="6" height="5" rx="1" /><rect x="326" y="151" width="6" height="5" rx="1" />
+              <rect x="338" y="151" width="6" height="5" rx="1" /><rect x="350" y="151" width="6" height="5" rx="1" />
+              <rect x="362" y="151" width="6" height="5" rx="1" /><rect x="374" y="151" width="6" height="5" rx="1" />
+            </g>
+
+            <!-- PCB body -->
+            <rect x="254" y="39" width="150" height="112" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+
+            <!-- Centered larger metallic ESP32 RF shield -->
+            <rect x="287" y="59" width="84" height="72" rx="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.4" />
+            <text x="329" y="92" text-anchor="middle" font-size="14" font-family="monospace" font-weight="700" fill="#1e293b">ESP32</text>
+            <text x="329" y="109" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#475569">WROOM</text>
+
+            <!-- Pulsing status LED -->
+            <circle id="animEspLed" class="anim-led" cx="386" cy="54" r="4.5" fill="#22c55e" />
+            <text x="386" y="67" text-anchor="middle" font-size="7.5" font-family="monospace" fill="#94a3b8">TX</text>
+
+            <!-- USB connector on right edge -->
+            <rect x="396" y="82" width="16" height="26" rx="2" fill="#94a3b8" stroke="#64748b" stroke-width="1" />
+
+            <text x="329" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">MCU</text>
+          </g>
+
+          <!-- USB Serial Link: ESP32 <-> Computer -->
+          <use href="#pathUsbUp" stroke="#93c5fd" stroke-width="2.2" fill="none" marker-end="url(#arrBlue)" />
+          <text x="451" y="66" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e40af">USB: T;I;u</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#pathUsbUp" /></animateMotion>
+            <rect x="-11" y="-6" width="22" height="12" rx="4" fill="#1f77b4" />
+            <text x="0" y="3" text-anchor="middle" font-size="7.5" font-family="monospace" font-weight="700" fill="#ffffff">5s</text>
+          </g>
+
+          <use id="animCmdLine" href="#pathUsbDown" stroke="#e67e22" stroke-width="2" stroke-dasharray="4 3" fill="none" marker-end="url(#arrOrange)" />
+          <text id="animCmdLabel" x="451" y="131" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#c2410c">cmd: 'H'</text>
+
+          <!-- =========================================================
+               3. LOCAL COMPUTER (PYTHON CONTROLLER)
+               ========================================================= -->
+          <g id="nodeComputer">
+            <!-- Laptop screen bezel & inner display -->
+            <rect x="502" y="24" width="172" height="106" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2" />
+            <rect x="509" y="31" width="158" height="92" rx="4" fill="#1e293b" />
+
+            <!-- Laptop keyboard base -->
+            <rect x="490" y="132" width="196" height="13" rx="5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.2" />
+            <rect x="568" y="132" width="40" height="4" rx="2" fill="#94a3b8" />
+
+            <!-- Screen header -->
+            <rect x="509" y="31" width="158" height="18" rx="3" fill="#0f172a" />
+            <text x="516" y="43" font-size="8.5" font-weight="700" fill="#e2e8f0">Python Controller</text>
+
+            <!-- Live calculations inside screen -->
+            <text id="animPcPower" x="517" y="64" font-size="9.6" font-family="monospace" fill="#cbd5e1">P = 230×8.70 = 2001W</text>
+            <text id="animPcCost" x="517" y="81" font-size="9.6" font-family="monospace" fill="#fdba74">cost = €0.0004 / 5s</text>
+            <rect id="animPcBadge" x="517" y="92" width="142" height="22" rx="4" fill="#14532d" />
+            <text id="animPcStatus" x="588" y="106.5" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#86efac">MPC Target: HEAT ('H')</text>
+
+            <text x="588" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Local Computer</text>
+          </g>
+
+          <!-- =========================================================
+               4. REE MARKET API (HOURLY PVPC)
+               ========================================================= -->
+          <g id="nodeRee">
+            <use href="#pathRee" stroke="#fdba74" stroke-width="2" fill="none" marker-end="url(#arrOrange)" />
+            <circle r="3.6" fill="#e67e22">
+              <animateMotion dur="7.5s" repeatCount="indefinite"><mpath href="#pathRee" /></animateMotion>
+            </circle>
+
+            <rect x="494" y="188" width="188" height="48" rx="10" fill="#fff7ed" stroke="#e67e22" stroke-width="1.5" />
+            <!-- Simple cloud glyph -->
+            <path d="M 516 216 a 6 6 0 0 1 1 -11 a 8 8 0 0 1 15 -2 a 6 6 0 0 1 2 13 z" fill="#fdba74" stroke="#e67e22" stroke-width="1.2" />
+            <text x="544" y="207" font-size="10.5" font-weight="700" fill="#9a3412">REE PVPC API (1x/day)</text>
+            <text id="animReePrice" x="544" y="224" font-size="10.8" font-family="monospace" font-weight="700" fill="#c2410c">price = €0.17 / kWh</text>
+          </g>
+
+          <!-- Write Stream: Computer -> SQLite -->
+          <use href="#pathDb" stroke="#86efac" stroke-width="2.2" fill="none" marker-end="url(#arrGreen)" />
+          <text x="719" y="83" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="#166534">COMMIT</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#pathDb" /></animateMotion>
+            <rect x="-5" y="-5" width="10" height="10" rx="2.5" fill="#2ca02c" />
+          </g>
+
+          <!-- =========================================================
+               5. SQLITE DATABASE: data/history.db (LOCAL HDD STORAGE)
+               ========================================================= -->
+          <g id="nodeSqlite">
+            <rect x="754" y="24" width="230" height="126" rx="12" fill="#f0fdf4" stroke="#2ca02c" stroke-width="1.6" />
+
+            <!-- Graphical HDD (Hard Disk Drive) icon -->
+            <g transform="translate(766, 32)">
+              <!-- Drive chassis -->
+              <rect x="0" y="0" width="26" height="32" rx="3.5" fill="#e2e8f0" stroke="#475569" stroke-width="1.4" />
+              <!-- Corner mounting screws -->
+              <circle cx="3" cy="3" r="0.9" fill="#64748b" />
+              <circle cx="23" cy="3" r="0.9" fill="#64748b" />
+              <circle cx="3" cy="29" r="0.9" fill="#64748b" />
+              <circle cx="23" cy="29" r="0.9" fill="#64748b" />
+              <!-- Magnetic platter + center spindle -->
+              <circle cx="13" cy="13" r="8.2" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <circle cx="13" cy="13" r="2.6" fill="#94a3b8" stroke="#475569" stroke-width="0.9" />
+              <!-- Read/write actuator arm -->
+              <path d="M 5.5 25 L 11 16.5" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="5.5" cy="25" r="1.8" fill="#475569" />
+              <!-- Activity LED -->
+              <circle cx="20.5" cy="25.5" r="1.8" fill="#22c55e" class="anim-led" />
+            </g>
+
+            <text x="801" y="46" font-size="11.5" font-weight="700" fill="#14532d">SQLite: history.db</text>
+            <text x="801" y="60" font-size="9.2" fill="#166534">Local Disk Storage (HDD)</text>
+
+            <!-- Table 1: telemetry -->
+            <rect id="animDbTel" x="768" y="74" width="202" height="27" rx="6" fill="#ffffff" stroke="#22c55e" stroke-width="1.4" />
+            <circle cx="780" cy="87.5" r="3.5" fill="#22c55e" class="anim-led" />
+            <text x="790" y="91.5" font-size="10.2" font-family="monospace" font-weight="700" fill="#0f172a">1. telemetry (5s + CSV)</text>
+
+            <!-- Table 2: water_draws -->
+            <rect id="animDbDraws" x="768" y="108" width="202" height="27" rx="6" fill="#ffffff" stroke="#bbf7d0" stroke-width="1.2" />
+            <text x="780" y="125.5" font-size="10.2" font-family="monospace" fill="#0f172a">2. water_draws (per shower)</text>
+
+            <text x="869" y="168" text-anchor="middle" font-size="10" fill="#64748b">Live tables shown below</text>
+          </g>
         </svg>
       </div>
 
       <!-- Database Table 1: telemetry (full width, live interactive) -->
       <div class="table-wrap" style="margin-bottom: 14px;">
         <div class="table-caption">
-          <span>Table 1: <code>telemetry</code> (logged every 5 s &middot; click any row to select sample <em>k</em>)</span>
+          <span>Table 1: <code>telemetry</code></span>
           <span id="tblWindowTag" class="mono">dt = 5 s</span>
         </div>
         <table class="data-table" style="font-size: 0.78rem;">
@@ -887,45 +1159,24 @@
         </table>
       </div>
 
-      <!-- Database Tables 2 & 3 side by side with concrete example rows -->
-      <div class="two-col">
-        <div class="table-wrap">
-          <div class="table-caption">
-            <span>Table 2: <code>water_draws</code></span>
-            <span class="mono">per shower event</span>
-          </div>
-          <table class="data-table" style="font-size: 0.76rem;">
-            <thead>
-              <tr>
-                <th>timestamp</th>
-                <th>duration_s</th>
-                <th>delta_t_c</th>
-                <th>est_energy</th>
-                <th>est_liters</th>
-              </tr>
-            </thead>
-            <tbody id="drawsTableBody"></tbody>
-          </table>
+      <!-- Database Table 2: water_draws -->
+      <div class="table-wrap">
+        <div class="table-caption">
+          <span>Table 2: <code>water_draws</code></span>
+          <span class="mono">per shower event</span>
         </div>
-
-        <div class="table-wrap">
-          <div class="table-caption">
-            <span>Table 3: <code>thermal_params</code></span>
-            <span class="mono">hourly OLS fit</span>
-          </div>
-          <table class="data-table" style="font-size: 0.76rem;">
-            <thead>
-              <tr>
-                <th>timestamp</th>
-                <th>r_th (K/W)</th>
-                <th>c_th (kJ/K)</th>
-                <th>heater_w</th>
-                <th>fit_rmse</th>
-              </tr>
-            </thead>
-            <tbody id="paramsTableBody"></tbody>
-          </table>
-        </div>
+        <table class="data-table" style="font-size: 0.78rem;">
+          <thead>
+            <tr>
+              <th>timestamp</th>
+              <th>duration_s</th>
+              <th>delta_t_c</th>
+              <th>est_energy</th>
+              <th>est_liters</th>
+            </tr>
+          </thead>
+          <tbody id="drawsTableBody"></tbody>
+        </table>
       </div>
     </section>
 
@@ -938,23 +1189,60 @@
         <h2>From Stored Rows to Temperature Slopes (and Removing Shower Drops)</h2>
       </div>
       <p class="stage-intro">
-        Every hour, we pull up to the last 5,000 stored rows and turn each consecutive pair
-        (<em>k</em>, <em>k+1</em>) into a measured heating or cooling slope
-        (<em>T<sub>k+1</sub> &minus; T<sub>k</sub></em>) / &Delta;<em>t<sub>k</sub></em>.
-        We drop session gaps longer than 5 minutes (&Delta;<em>t<sub>k</sub></em> &gt; 300 s), and we remove sharp
-        negative drops caused by showers because cold tap water breaks the no-draw energy balance.
+        Every electric storage boiler (and our kettle prototype) follows a standard first-order 1R1C thermal energy
+        balance:
+        <strong><em>C<sub>th</sub></em> (<em>dT/dt</em>) = <em>P<sub>elec</sub></em>&middot;<em>u</em> &minus; (<em>T</em> &minus; <em>T<sub>amb</sub></em>)/<em>R<sub>th</sub></em> &minus; <em>Q&#775;<sub>draw</sub></em></strong>.
+        So the system can work out of the box with no waiting time, we start with a nominal first approximation of
+        <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em> for the tank size (e.g., 1.7 L kettle or 80 L boiler)
+        and then refine those constants from real data. To learn the tank's true physics, we need clean heating and
+        standby cooling slopes when no water is being drawn (<em>Q&#775;<sub>draw</sub></em> = 0). Every hour, we
+        pull up to the last 5,000 rows from <span class="code-tag">telemetry</span>, compute consecutive-pair slopes
+        (<em>T<sub>k+1</sub> &minus; T<sub>k</sub></em>) / &Delta;<em>t<sub>k</sub></em>, and drop disconnected
+        session gaps (&gt; 300 s). Because the initial <em>R<sub>th</sub></em> and <em>C<sub>th</sub></em> are only
+        approximations, we filter out shower drops using a model-free interquartile range (<strong>IQR</strong>)
+        check on those raw slopes: dropping steep negative outliers below <code>Q25 &minus; 2.5&middot;IQR</code> on
+        Heater-OFF pairs, and below <code>Q25 &minus; 2.0&middot;IQR</code> (or <code>&le; 0</code>) on Heater-ON pairs.
       </p>
 
       <canvas id="cvTimeline" height="250"></canvas>
       <div class="legend">
-        <span class="legend-item"><span class="sw-line" style="background: var(--blue);"></span>Stored <em>T<sub>water</sub>(t)</em></span>
-        <span class="legend-item"><span class="sw-line" style="background: var(--green); border-top: 2px dashed var(--green); height: 0;"></span>Updated 1R1C Model</span>
-        <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.22); border: 1px solid var(--orange);"></span>Heater ON (~2,000 W)</span>
-        <span class="legend-item"><span class="sw-box" style="background: rgba(214, 39, 40, 0.22); border: 1px solid var(--red);"></span>Shower Draw (Filtered Out)</span>
-        <span class="legend-item"><span class="sw-box" style="background: #0f172a; border-radius: 50%;"></span>Selected Pair (click or drag chart)</span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--blue);"></span>Measured <em>T<sub>water</sub>(t)</em></span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--green); border-top: 2px dashed var(--green); height: 0;"></span>1R1C Model</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.22); border: 1px solid var(--orange);"></span>Heater ON</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(214, 39, 40, 0.22); border: 1px solid var(--red);"></span>Shower Draw</span>
       </div>
 
-      <div id="pairInspector" class="pair-bar"></div>
+      <div style="margin-top: 14px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
+          <div style="font-size: 0.88rem; font-weight: 700; color: var(--text);">
+            Hourly Batch IQR Filter (Split on the Fly by <code>power_w</code>)
+          </div>
+          <span id="slopesWindowTag" class="mono" style="font-size: 0.78rem; color: var(--muted);"></span>
+        </div>
+        <p style="font-size: 0.82rem; color: var(--muted); margin: 0 0 12px; line-height: 1.55;">
+          We do not keep a separate dataset or label for heating vs. cooling. Once per hour, we split all collected
+          pairs by <code>power_w</code>, sort each group's slopes <code>dT/dt</code>, and find the
+          <strong>25th (Q25)</strong> and <strong>75th (Q75)</strong> percentiles. The middle-50% box width is
+          <strong>IQR = Q75 &minus; Q25</strong>. Any slope that falls to the left of the red dashed cutoff is a
+          cold-water draw and is discarded before fitting.
+        </p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px;">
+          <div style="background: #ffffff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 12px;">
+            <div style="font-size: 0.82rem; font-weight: 700; color: #1f77b4; margin-bottom: 6px;">
+              Cooling (OFF) Slopes: <code>power_w &lt; 50 W</code>
+            </div>
+            <canvas id="cvIqrOff" height="150"></canvas>
+            <div id="iqrOffMath" class="mono" style="font-size: 0.75rem; color: var(--text); margin-top: 6px; line-height: 1.5;"></div>
+          </div>
+          <div style="background: #ffffff; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px;">
+            <div style="font-size: 0.82rem; font-weight: 700; color: #c2410c; margin-bottom: 6px;">
+              Heating (ON) Slopes: <code>power_w &gt; 200 W</code>
+            </div>
+            <canvas id="cvIqrOn" height="150"></canvas>
+            <div id="iqrOnMath" class="mono" style="font-size: 0.75rem; color: var(--text); margin-top: 6px; line-height: 1.5;"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <div class="flow-arrow">&darr;</div>
@@ -969,7 +1257,7 @@
         With no shower draw, the 1R1C physics equation is a single linear plane in two inputs
         (<em>P<sub>elec,k</sub></em> and <em>T<sub>k</sub> &minus; T<sub>amb</sub></em>). In our code, ordinary
         least squares solves for <em>a</em> and <em>b</em> simultaneously across all valid ON and OFF pairs in one
-        matrix call (under 1 ms). Below, we show the two 2D cross-sections first, followed by the actual 3D plane.
+        matrix call. Below, we show the two 2D cross-sections first, followed by the actual 3D plane.
       </p>
 
       <div class="eq-banner">
@@ -1101,6 +1389,25 @@
       </table>
 
       <div id="statusBanner" class="status-banner"></div>
+
+      <div class="table-wrap" style="margin-top: 14px;">
+        <div class="table-caption">
+          <span>Table 3: <code>thermal_params</code> (saved to <code>history.db</code> every hour)</span>
+          <span class="mono">append-only hourly model log</span>
+        </div>
+        <table class="data-table" style="font-size: 0.78rem;">
+          <thead>
+            <tr>
+              <th>timestamp</th>
+              <th>r_th (K/W)</th>
+              <th>c_th (kJ/K)</th>
+              <th>heater_w</th>
+              <th>fit_rmse</th>
+            </tr>
+          </thead>
+          <tbody id="paramsTableBody"></tbody>
+        </table>
+      </div>
     </section>
 
     <div class="flow-arrow">&darr;</div>
@@ -1388,8 +1695,8 @@
         tambModel: 21.0, tinlet: 18.0, heaterW: 2000.0,
         tStart: 75.0, tLow: 71.0, tHigh: 77.0,
         tMinEco: 45.0, tComfort: 65.0, tMaxSafe: 92.0, legTemp: 90.0,
-        dtS: 5.0, totalSteps: 240,
-        showerStart: 112, showerLen: 8, showerW: 5150.0,
+        dtS: 5.0, totalSteps: 101,
+        showerStart: 55, showerLen: 8, showerW: 5150.0,
         drawThreshCPerMin: 1.5, minEventDeltaT: 0.8,
         timeUnit: "min", timeDiv: 60.0, tauUnit: "min", tauDiv: 60.0,
       },
@@ -1399,8 +1706,8 @@
         tambModel: 20.0, tinlet: 15.0, heaterW: 2000.0,
         tStart: 60.0, tLow: 56.0, tHigh: 63.0,
         tMinEco: 38.0, tComfort: 55.0, tMaxSafe: 70.0, legTemp: 70.0,
-        dtS: 60.0, totalSteps: 720,
-        showerStart: 300, showerLen: 10, showerW: 9200.0,
+        dtS: 30.0, totalSteps: 828,
+        showerStart: 190, showerLen: 20, showerW: 9200.0,
         drawThreshCPerMin: 0.06, minEventDeltaT: 0.8,
         timeUnit: "h", timeDiv: 3600.0, tauUnit: "h", tauDiv: 3600.0,
       },
@@ -1438,7 +1745,7 @@
       return lo === hi ? s[lo] : s[lo] + (idx - lo) * (s[hi] - s[lo]);
     }
 
-    const START_SEC = 17 * 3600 + 50 * 60; // 17:50:00 so the 20-min kettle run crosses 18:00:00
+    const START_SEC = 17 * 3600 + 56 * 60; // 17:56:00 so the 8.4-min kettle cycle crosses 18:00:00
 
     function fmtTime(stepIdx, dtS) {
       const totalSec = START_SEC + stepIdx * dtS;
@@ -1481,8 +1788,8 @@
       for (let k = 0; k < n; k++) {
         if (tTrue[k] <= cfg.tLow) u = 1;
         else if (tTrue[k] >= cfg.tHigh) u = 0;
-        if (mode === "boiler" && k >= 100 && k < 135 && tTrue[k] < 65.0) u = 1;
-        if (mode === "boiler" && k === 135) u = 0;
+        if (mode === "boiler" && k >= 60 && k < 140 && tTrue[k] < 63.0) u = 1;
+        if (mode === "boiler" && k === 140) u = 0;
 
         relay[k] = u;
         const pReal = u ? cfg.heaterW : 0.0;
@@ -1510,26 +1817,37 @@
 
       // IQR outlier filter (mirrors edge_ai/thermal_twin.py)
       const valid = new Array(n).fill(true);
-      if (useFilter) {
-        const offRates = [], onRates = [];
+      const offRates = [], onRates = [];
+      for (let k = 0; k < n; k++) {
+        if (powerW[k] < 50) offRates.push(dTdt[k]);
+        else if (powerW[k] > 200) onRates.push(dTdt[k]);
+      }
+      const iqrStats = { off: null, on: null };
+      if (offRates.length >= 10) {
+        const q25 = percentile(offRates, 25), q50 = percentile(offRates, 50), q75 = percentile(offRates, 75);
+        const iqr = Math.max(q75 - q25, 1e-6);
+        const cutoff = q25 - 2.5 * iqr;
+        let discarded = 0;
         for (let k = 0; k < n; k++) {
-          if (powerW[k] < 50) offRates.push(dTdt[k]);
-          else if (powerW[k] > 200) onRates.push(dTdt[k]);
-        }
-        if (offRates.length >= 10) {
-          const q25 = percentile(offRates, 25), q75 = percentile(offRates, 75);
-          const iqr = Math.max(q75 - q25, 1e-6);
-          for (let k = 0; k < n; k++) {
-            if (powerW[k] < 50 && dTdt[k] < q25 - 2.5 * iqr) valid[k] = false;
+          if (powerW[k] < 50 && dTdt[k] < cutoff) {
+            if (useFilter) valid[k] = false;
+            discarded++;
           }
         }
-        if (onRates.length >= 10) {
-          const q25 = percentile(onRates, 25), q75 = percentile(onRates, 75);
-          const iqr = Math.max(q75 - q25, 1e-6);
-          for (let k = 0; k < n; k++) {
-            if (powerW[k] > 200 && (dTdt[k] < q25 - 2.0 * iqr || dTdt[k] <= 0)) valid[k] = false;
+        iqrStats.off = { count: offRates.length, q25, q50, q75, iqr, cutoff, discarded };
+      }
+      if (onRates.length >= 10) {
+        const q25 = percentile(onRates, 25), q50 = percentile(onRates, 50), q75 = percentile(onRates, 75);
+        const iqr = Math.max(q75 - q25, 1e-6);
+        const cutoff = q25 - 2.0 * iqr;
+        let discarded = 0;
+        for (let k = 0; k < n; k++) {
+          if (powerW[k] > 200 && (dTdt[k] < cutoff || dTdt[k] <= 0)) {
+            if (useFilter) valid[k] = false;
+            discarded++;
           }
         }
+        iqrStats.on = { count: onRates.length, q25, q50, q75, iqr, cutoff, discarded };
       }
 
       // 2x2 OLS: y = a * P_k + b * (-deltaAmb_k)
@@ -1653,7 +1971,7 @@
       sim = {
         cfg, vTrue, rTrue, cTrue, tauTrue, cNom, rNom, tauNom,
         tambActual, noiseStd, includeShower, useFilter,
-        tMeas, tPred, relay, powerW, iRms, isShower, dTdt, deltaAmb, valid,
+        tMeas, tPred, relay, powerW, iRms, isShower, dTdt, deltaAmb, valid, iqrStats,
         aRaw, bRaw, cRaw, rRaw, cClamped, rClamped, cFinal, rFinal, tauFinal,
         obsSmoothMin, expRateMin, resRateMin, drawFlag, mainEvent,
       };
@@ -1677,6 +1995,8 @@
 
       renderStoredTable();
       renderDbExampleTables();
+      renderSlopesTable();
+      renderStage1Animation();
       renderPairBar();
       renderStage4();
       renderStage5();
@@ -1784,15 +2104,6 @@
             vol: "yet",
             cls: "row-k1",
           });
-        } else {
-          baseDraws.push({
-            ts: "(no new draw)",
-            dur: "-",
-            dt: "-",
-            en: "-",
-            vol: "-",
-            cls: "",
-          });
         }
       }
 
@@ -1846,9 +2157,346 @@
         .join("");
     }
 
+    function drawIqrPlot(canvasId, stats, pts, opts) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || !stats) return;
+      const { ctx, w, h } = prepCanvas(canvas, 150);
+      const pad = { l: 14, r: 14, t: 20, b: 30 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const q25m = stats.q25 * 60.0;
+      const q50m = stats.q50 * 60.0;
+      const q75m = stats.q75 * 60.0;
+      const iqrm = stats.iqr * 60.0;
+      const cutRaw = stats.cutoff * 60.0;
+      const cutm = opts.isOn ? Math.max(0.0, cutRaw) : cutRaw;
+
+      const cleanVals = pts.filter((p) => p.valid && !p.isShower).map((p) => p.val);
+      const maxClean = cleanVals.length ? Math.max(...cleanVals) : q75m + iqrm;
+      const spanRef = Math.max(iqrm, maxClean - q25m, opts.isOn ? 0.4 : 0.18);
+
+      const xMin = cutm - 1.35 * spanRef;
+      const xMax = Math.max(q75m + 0.9 * spanRef, maxClean + 0.35 * spanRef);
+      const xPx = (v) => pad.l + ((v - xMin) / (xMax - xMin)) * plotW;
+
+      const cutX = Math.max(pad.l + 2, Math.min(pad.l + plotW - 2, xPx(cutm)));
+
+      // Shaded DISCARD (left) and KEEP (right) regions
+      ctx.fillStyle = sim.useFilter ? "rgba(214, 39, 40, 0.08)" : "rgba(245, 158, 11, 0.08)";
+      ctx.fillRect(pad.l, pad.t, cutX - pad.l, plotH);
+      ctx.fillStyle = "rgba(34, 197, 94, 0.07)";
+      ctx.fillRect(cutX, pad.t, pad.l + plotW - cutX, plotH);
+
+      // Outer plot frame
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pad.l, pad.t, plotW, plotH);
+
+      // Zone labels
+      ctx.font = "bold 9.5px sans-serif";
+      ctx.textBaseline = "top";
+      ctx.textAlign = "left";
+      ctx.fillStyle = sim.useFilter ? "#b91c1c" : "#b45309";
+      ctx.fillText(sim.useFilter ? "DISCARD" : "UNFILTERED", pad.l + 5, pad.t + 4);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#15803d";
+      ctx.fillText("KEEP", pad.l + plotW - 5, pad.t + 4);
+
+      // Boxplot band (upper half)
+      const boxY = pad.t + 26;
+      const boxH = 24;
+      const boxMid = boxY + boxH / 2;
+      const q25X = xPx(q25m);
+      const q50X = xPx(q50m);
+      const q75X = xPx(q75m);
+
+      // Whisker from cutoff to Q25 showing mult * IQR
+      ctx.save();
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cutX, boxMid);
+      ctx.lineTo(q25X, boxMid);
+      ctx.stroke();
+      // Right whisker to maxClean
+      const maxX = Math.min(pad.l + plotW - 3, xPx(maxClean));
+      ctx.beginPath();
+      ctx.moveTo(q75X, boxMid);
+      ctx.lineTo(maxX, boxMid);
+      ctx.moveTo(maxX, boxMid - 5);
+      ctx.lineTo(maxX, boxMid + 5);
+      ctx.stroke();
+      ctx.restore();
+
+      // IQR box (Q25..Q75)
+      const boxW = Math.max(4, q75X - q25X);
+      ctx.fillStyle = opts.boxFill;
+      ctx.strokeStyle = opts.accent;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(q25X, boxY, boxW, boxH);
+      ctx.strokeRect(q25X, boxY, boxW, boxH);
+
+      // Median line
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(q50X, boxY);
+      ctx.lineTo(q50X, boxY + boxH);
+      ctx.stroke();
+
+      // Box labels (IQR, mult*IQR, Q25, Q75)
+      ctx.font = "bold 9.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = opts.accent;
+      ctx.fillText("IQR", q25X + boxW / 2, boxY - 2);
+      if (q25X - cutX > 36) {
+        ctx.fillStyle = "#475569";
+        ctx.fillText(`${opts.mult}×IQR`, (cutX + q25X) / 2, boxMid - 4);
+      }
+      ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#475569";
+      if (boxW > 22) {
+        ctx.fillText("Q25", q25X, boxY + boxH + 2);
+        ctx.fillText("Q75", q75X, boxY + boxH + 2);
+      } else {
+        ctx.fillText("Q25–Q75", q25X + boxW / 2, boxY + boxH + 2);
+      }
+
+      // Cutoff dashed line
+      ctx.save();
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(cutX, pad.t);
+      ctx.lineTo(cutX, pad.t + plotH);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.font = "bold 9.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = "#dc2626";
+      ctx.fillText(`Cutoff ${cutm.toFixed(2)}`, Math.max(pad.l + 36, Math.min(pad.l + plotW - 36, cutX)), pad.t - 4);
+
+      // Jittered data points strip (lower half)
+      const stripMid = pad.t + plotH - 18;
+      let offLeftCount = 0;
+      let minOffLeft = 0;
+      let selPos = null;
+
+      for (const p of pts) {
+        const jitter = (((p.k * 37) % 9) - 4) * 2.2;
+        const py = stripMid + jitter;
+        let px = xPx(p.val);
+        if (p.val < xMin) {
+          offLeftCount++;
+          if (offLeftCount === 1 || p.val < minOffLeft) minOffLeft = p.val;
+          px = pad.l + 10 + ((p.k * 13) % 14);
+        } else if (px > pad.l + plotW - 4) {
+          px = pad.l + plotW - 4;
+        }
+
+        if (!p.valid) {
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(px - 3.2, py - 3.2); ctx.lineTo(px + 3.2, py + 3.2);
+          ctx.moveTo(px + 3.2, py - 3.2); ctx.lineTo(px - 3.2, py + 3.2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.isShower ? "rgba(214, 39, 40, 0.78)" : opts.dotFill;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (p.k === selectedK) selPos = { px, py };
+      }
+
+      if (selPos) {
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.arc(selPos.px, selPos.py, 5.8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (offLeftCount > 0) {
+        ctx.font = "9.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = "#b91c1c";
+        ctx.fillText(`« ${offLeftCount} pts (to ${minOffLeft.toFixed(1)})`, pad.l + 5, pad.t + plotH - 2);
+      }
+
+      // X-axis ticks + label
+      ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#475569";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 4; i++) {
+        const xv = xMin + ((xMax - xMin) * i) / 4;
+        const tx = pad.l + (plotW * i) / 4;
+        ctx.fillText(xv.toFixed(1), tx, pad.t + plotH + 4);
+      }
+      ctx.font = "10px sans-serif";
+      ctx.fillText("Slope dT/dt (°C/min)", pad.l + plotW / 2, pad.t + plotH + 17);
+    }
+
+    function renderSlopesTable() {
+      const tagEl = document.getElementById("slopesWindowTag");
+      if (!sim) return;
+
+      const n = sim.relay.length;
+      if (tagEl) {
+        let kept = 0;
+        for (let i = 0; i < n; i++) if (sim.valid[i]) kept++;
+        const disc = n - kept;
+        tagEl.textContent = `${kept}/${n} pairs kept (${disc} discarded)`;
+      }
+
+      const offPts = [], onPts = [];
+      for (let i = 0; i < n; i++) {
+        const entry = { k: i, val: sim.dTdt[i] * 60.0, valid: sim.valid[i], isShower: sim.isShower[i] };
+        if (sim.powerW[i] < 50) offPts.push(entry);
+        else if (sim.powerW[i] > 200) onPts.push(entry);
+      }
+
+      if (sim.iqrStats && sim.iqrStats.off) {
+        drawIqrPlot("cvIqrOff", sim.iqrStats.off, offPts, {
+          isOn: false,
+          mult: "2.5",
+          accent: "#1f77b4",
+          boxFill: "rgba(31, 119, 180, 0.20)",
+          dotFill: "rgba(31, 119, 180, 0.65)",
+        });
+      }
+      if (sim.iqrStats && sim.iqrStats.on) {
+        drawIqrPlot("cvIqrOn", sim.iqrStats.on, onPts, {
+          isOn: true,
+          mult: "2.0",
+          accent: "#c2410c",
+          boxFill: "rgba(230, 126, 34, 0.22)",
+          dotFill: "rgba(230, 126, 34, 0.72)",
+        });
+      }
+
+      const offBox = document.getElementById("iqrOffMath");
+      const onBox = document.getElementById("iqrOnMath");
+      const fmtMin = (v) => `${v >= 0 ? "+" : ""}${(v * 60).toFixed(2)}`;
+      if (offBox && sim.iqrStats && sim.iqrStats.off) {
+        const s = sim.iqrStats.off;
+        const note = sim.useFilter
+          ? `<span style="color:${s.discarded ? "#b91c1c" : "#15803d"}; font-weight:700;">${s.discarded}/${s.count} discarded</span>`
+          : `<span style="color:#b45309; font-weight:700;">Filter OFF (${s.discarded} would be discarded)</span>`;
+        offBox.innerHTML =
+          `Q25 = ${fmtMin(s.q25)}, Q75 = ${fmtMin(s.q75)} &rarr; IQR = <strong>${(s.iqr * 60).toFixed(2)} &deg;C/min</strong><br>` +
+          `Cutoff = ${fmtMin(s.q25)} &minus; 2.5&times;${(s.iqr * 60).toFixed(2)} = <strong>${fmtMin(s.cutoff)} &deg;C/min</strong> &nbsp;|&nbsp; ${note}`;
+      }
+      if (onBox && sim.iqrStats && sim.iqrStats.on) {
+        const s = sim.iqrStats.on;
+        const note = sim.useFilter
+          ? `<span style="color:${s.discarded ? "#b91c1c" : "#15803d"}; font-weight:700;">${s.discarded}/${s.count} discarded</span>`
+          : `<span style="color:#b45309; font-weight:700;">Filter OFF (${s.discarded} would be discarded)</span>`;
+        onBox.innerHTML =
+          `Q25 = ${fmtMin(s.q25)}, Q75 = ${fmtMin(s.q75)} &rarr; IQR = <strong>${(s.iqr * 60).toFixed(2)} &deg;C/min</strong><br>` +
+          `Cutoff = max(0, ${fmtMin(s.q25)} &minus; 2.0&times;${(s.iqr * 60).toFixed(2)}) = <strong>${fmtMin(Math.max(0, s.cutoff))} &deg;C/min</strong> &nbsp;|&nbsp; ${note}`;
+      }
+    }
+
+    function renderStage1Animation() {
+      if (!sim || typeof TARIFFS === "undefined") return;
+      const k = selectedK;
+      const temp = sim.tMeas[k];
+      const amp = sim.iRms[k];
+      const power = sim.powerW[k];
+      const u = sim.relay[k];
+      const shower = sim.isShower[k];
+      const timeStr = fmtTime(k, sim.cfg.dtS);
+
+      const hrOfStep = Math.floor((START_SEC + k * sim.cfg.dtS) / 3600) % 24;
+      const priceNow = TARIFFS.solar[hrOfStep];
+      const stepCost = ((power * (sim.cfg.dtS / 3600.0)) / 1000.0) * priceNow;
+
+      // Water color shifts smoothly from cool blue (<=45°C) to warm orange/red (>=75°C)
+      const heatRatio = Math.max(0, Math.min(1, (temp - 40) / 45));
+      const rCol = Math.round(59 + heatRatio * (239 - 59));
+      const gCol = Math.round(130 + heatRatio * (68 - 130));
+      const bCol = Math.round(246 + heatRatio * (68 - 246));
+      const waterHex = `rgb(${rCol}, ${gCol}, ${bCol})`;
+
+      document.getElementById("animWaterFill").setAttribute("fill", waterHex);
+      document.getElementById("animWaterWave").setAttribute("fill", waterHex);
+
+      // Heater coil, glow, bubbles & relay pill
+      document.getElementById("animHeaterCoil").setAttribute("stroke", u ? "#ea580c" : "#64748b");
+      document.getElementById("animHeaterGlow").style.display = u ? "inline" : "none";
+      document.getElementById("animBubbles").style.display = u ? "inline" : "none";
+      document.getElementById("animShowerDrops").style.display = shower ? "inline" : "none";
+
+      // Plant labels
+      document.getElementById("animPlantTitle").textContent =
+        mode === "kettle" ? "Plant: 1.7 L Kettle" : "Plant: 80 L Boiler";
+      document.getElementById("animPlantTemp").textContent = `${temp.toFixed(1)}°C`;
+      document.getElementById("animPlantAmp").textContent = `${amp.toFixed(2)} A`;
+
+      // Physical AC Relay switch contact arm & switched AC wire
+      const relayBox = document.getElementById("animRelayBox");
+      const relayArm = document.getElementById("animRelayArm");
+      const acOutWire = document.getElementById("animAcOutWire");
+      if (relayBox && relayArm && acOutWire) {
+        relayBox.setAttribute("fill", u ? "#fff7ed" : "#f1f5f9");
+        relayBox.setAttribute("stroke", u ? "#e67e22" : "#94a3b8");
+        // Closed contact horizontally (236, 226) when ON; open tilted up (232, 213) when OFF
+        relayArm.setAttribute("x2", u ? "236" : "232");
+        relayArm.setAttribute("y2", u ? "226" : "213");
+        relayArm.setAttribute("stroke", u ? "#ea580c" : "#64748b");
+        acOutWire.setAttribute("stroke", u ? "#ea580c" : "#cbd5e1");
+      }
+
+      const cmdLine = document.getElementById("animCmdLine");
+      if (cmdLine) {
+        cmdLine.setAttribute("stroke", u ? "#e67e22" : "#94a3b8");
+        cmdLine.setAttribute("marker-end", u ? "url(#arrOrange)" : "url(#arrFwd)");
+      }
+      document.getElementById("animCmdLabel").setAttribute("fill", u ? "#c2410c" : "#475569");
+      document.getElementById("animCmdLabel").textContent = u ? "u = 1 ('H')" : "u = 0 ('L')";
+
+      // ESP32 LED
+      document.getElementById("animEspLed").setAttribute("fill", u ? "#f97316" : "#22c55e");
+
+      // Computer & REE Price
+      document.getElementById("animPcPower").textContent = `P = 230×${amp.toFixed(2)} = ${power.toFixed(0)}W`;
+      document.getElementById("animPcCost").textContent = `cost = €${stepCost.toFixed(4)} / ${sim.cfg.dtS}s`;
+      document.getElementById("animReePrice").textContent = `price = €${priceNow.toFixed(2)} / kWh`;
+
+      const pcBadge = document.getElementById("animPcBadge");
+      const pcStatus = document.getElementById("animPcStatus");
+      if (u) {
+        pcBadge.setAttribute("fill", "#7c2d12");
+        pcStatus.setAttribute("fill", "#fed7aa");
+        pcStatus.textContent = "HEAT (u = 1)";
+      } else {
+        pcBadge.setAttribute("fill", "#1e3a8a");
+        pcStatus.setAttribute("fill", "#bfdbfe");
+        pcStatus.textContent = "COAST (u = 0)";
+      }
+
+      // Highlight SQLite water_draws card during active shower
+      const dbDraws = document.getElementById("animDbDraws");
+      dbDraws.setAttribute("fill", shower ? "#fef2f2" : "#ffffff");
+      dbDraws.setAttribute("stroke", shower ? "#d62728" : "#bbf7d0");
+    }
+
     function syncSelected() {
       renderStoredTable();
       renderDbExampleTables();
+      renderSlopesTable();
+      renderStage1Animation();
       renderPairBar();
       renderStage5();
       drawTimeline();
@@ -1859,6 +2507,8 @@
     }
 
     function renderPairBar() {
+      const el = document.getElementById("pairInspector");
+      if (!el) return;
       const k = selectedK;
       const t0 = sim.tMeas[k];
       const t1 = sim.tMeas[k + 1];
@@ -1970,7 +2620,7 @@
       const xPx = (k) => pad.l + (k / n) * plotW;
       const yPx = (v) => pad.t + plotH - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * plotH;
 
-      // Shaded bands
+      // Shaded heater ON and shower bands
       for (let k = 0; k < n; k++) {
         const x0 = xPx(k), bw = Math.max(1, xPx(k + 1) - x0);
         if (sim.relay[k] === 1) {
@@ -2697,6 +3347,21 @@
     let playRafId = null;
     let playStartTs = 0;
     let playStartK = 0;
+    let fastSpeed = false; // false = Normal (25s), true = Fast (10s)
+
+    function getPlayDurationMs() {
+      return fastSpeed ? 10000.0 : 25000.0;
+    }
+
+    function setFlowPacketsActive(active) {
+      const svg = document.getElementById("stage1Svg");
+      if (!svg) return;
+      if (active) {
+        if (typeof svg.unpauseAnimations === "function") svg.unpauseAnimations();
+      } else {
+        if (typeof svg.pauseAnimations === "function") svg.pauseAnimations();
+      }
+    }
 
     function stopPlayback() {
       playing = false;
@@ -2704,6 +3369,7 @@
         cancelAnimationFrame(playRafId);
         playRafId = null;
       }
+      setFlowPacketsActive(false);
       const btn = document.getElementById("btnPlay");
       if (btn) {
         btn.innerHTML = "&#9654; Play";
@@ -2714,16 +3380,13 @@
 
     function stepPlayback(nowTs) {
       if (!playing || !sim) return;
-      const maxK = sim.relay.length - 1;
+      const n = sim.relay.length;
       const elapsedMs = nowTs - playStartTs;
-      const nextK = Math.min(maxK, Math.round(playStartK + (elapsedMs / 10000.0) * maxK));
+      const durationMs = getPlayDurationMs();
+      const nextK = Math.floor(playStartK + (elapsedMs / durationMs) * n) % n;
       if (nextK !== selectedK) {
         selectedK = nextK;
         syncSelected();
-      }
-      if (nextK >= maxK) {
-        stopPlayback();
-        return;
       }
       playRafId = requestAnimationFrame(stepPlayback);
     }
@@ -2734,14 +3397,10 @@
         stopPlayback();
         return;
       }
-      const maxK = sim.relay.length - 1;
-      if (selectedK >= maxK) {
-        selectedK = 0;
-        syncSelected();
-      }
       playing = true;
       playStartK = selectedK;
       playStartTs = performance.now();
+      setFlowPacketsActive(true);
       const btn = document.getElementById("btnPlay");
       btn.innerHTML = "&#9646;&#9646; Pause";
       btn.style.background = "var(--orange)";
@@ -2756,10 +3415,10 @@
       document.getElementById("btnKettle").classList.toggle("active", mode === "kettle");
       document.getElementById("btnBoiler").classList.toggle("active", mode === "boiler");
 
-      document.getElementById("slNoise").value = 0.00;
+      document.getElementById("slNoise").value = mode === "kettle" ? 0.04 : 0.02;
       document.getElementById("chkShower").checked = true;
       document.getElementById("chkFilter").checked = true;
-      selectedK = mode === "kettle" ? 20 : 108;
+      selectedK = mode === "kettle" ? 10 : 108;
       runSimulation();
       runHabitModel();
     }
@@ -2773,6 +3432,18 @@
     });
 
     document.getElementById("btnPlay").addEventListener("click", togglePlayback);
+
+    function setPlaySpeed(isFast) {
+      fastSpeed = isFast;
+      document.getElementById("btnSpeedNormal").classList.toggle("active", !fastSpeed);
+      document.getElementById("btnSpeedFast").classList.toggle("active", fastSpeed);
+      if (playing) {
+        playStartK = selectedK;
+        playStartTs = performance.now();
+      }
+    }
+    document.getElementById("btnSpeedNormal").addEventListener("click", () => setPlaySpeed(false));
+    document.getElementById("btnSpeedFast").addEventListener("click", () => setPlaySpeed(true));
 
     document.getElementById("slTime").addEventListener("input", (e) => {
       if (!sim) return;
