@@ -293,7 +293,7 @@
     .table-wrap {
       border: 1px solid var(--border);
       border-radius: 10px;
-      overflow: hidden;
+      overflow-x: auto;
     }
 
     .table-caption {
@@ -687,6 +687,49 @@
       scroll-margin-top: 140px;
     }
 
+    /* Stage 3: Embedded 3D Regression Plane */
+    .plane3d-wrap {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .plane3d-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .plane3d-btns {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .plane3d-stage {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .plane3d-stage:active { cursor: grabbing; }
+
+    .swatch-plane {
+      width: 14px;
+      height: 10px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, rgba(31, 119, 180, 0.38), rgba(230, 126, 34, 0.42));
+      border: 1px solid #64748b;
+      display: inline-block;
+    }
+
     footer {
       margin-top: 26px;
       padding-top: 16px;
@@ -746,10 +789,13 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 18px;">
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 18px; align-items: end;">
         <div class="slider-item">
-          <label>Sample <em>k</em> and time <em>t</em> <span id="valTime" class="slider-val">k = 20  |  t = 18:01:40</span></label>
-          <input id="slTime" type="range" min="0" max="239" step="1" value="20" />
+          <label>Sample <em>k</em> and time <em>t</em> <span id="valTime" class="slider-val">k = 20  |  t = 17:51:40</span></label>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button id="btnPlay" class="mini-btn" type="button" style="min-width: 72px; background: var(--blue); color: #fff; border-color: var(--blue);">&#9654; Play</button>
+            <input id="slTime" type="range" min="0" max="239" step="1" value="20" style="flex: 1;" />
+          </div>
         </div>
         <div class="slider-item">
           <label>Sensor Noise <em>&sigma;<sub>T</sub></em> <span id="valNoise" class="slider-val">0.00 °C</span></label>
@@ -762,44 +808,125 @@
     <section id="stage1" class="stage">
       <div class="stage-head">
         <span class="stage-num">1</span>
-        <h2>Data Collection</h2>
+        <h2>Data Acquisition and Storage</h2>
       </div>
       <p class="stage-intro">
-        Every 5 seconds the MCU samples the temperature and current, and sends the information through bluetooth to a computer. The computer then stores the data and computes electrical power.
+        Every 5 seconds, the microcontroller sends water temperature, AC current, and relay state over USB to the
+        local computer. Once per day, the computer also fetches Spain's 24-hour PVPC electricity prices from the
+        Red El&eacute;ctrica (REE) API. Python computes electrical power and step cost, then saves all measurements,
+        detected showers, and hourly model updates into three tables inside our local SQLite database
+        (<span class="code-tag">data/history.db</span>, with <span class="code-tag">telemetry</span> mirrored to CSV).
       </p>
 
-      <div class="measure-grid">
-        <div class="sensor-box">
+      <!-- Clean Inline Data Flow Diagram -->
+      <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; overflow-x: auto;">
+        <svg viewBox="0 0 880 150" style="width: 100%; min-width: 620px; height: auto; display: block;" role="img" aria-label="Data acquisition and SQLite storage flow">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+          </defs>
 
-          <ul class="var-list">
-            <li><span><span class="code-tag">t_water_c</span> Measured water temp</span></li>
-            <li><span><span class="code-tag">i_rms_a</span> Measured AC current</span></li>
-            <li><span><span class="code-tag">power_w</span> Estimated power </span></li>
-          </ul>
+          <!-- Source 1: MCU -->
+          <rect x="8" y="10" width="215" height="60" rx="8" fill="#eff6ff" stroke="#1f77b4" stroke-width="1.5" />
+          <text x="115" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">MCU (every 5 s via USB)</text>
+          <text x="115" y="48" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#1e3a8a">t_water_c, i_rms_a, relay_state</text>
+
+          <!-- Source 2: REE API -->
+          <rect x="8" y="82" width="215" height="58" rx="8" fill="#fff7ed" stroke="#e67e22" stroke-width="1.5" />
+          <text x="115" y="103" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">REE Market API (hourly)</text>
+          <text x="115" y="121" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#9a3412">price_eur_kwh (PVPC)</text>
+
+          <!-- Arrows to PC -->
+          <path d="M 223 40 L 285 62" stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#arr)" />
+          <path d="M 223 111 L 285 88" stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#arr)" />
+
+          <!-- Center: Local PC -->
+          <rect x="290" y="22" width="255" height="106" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" />
+          <text x="417" y="44" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Local Computer (Python)</text>
+          <text x="417" y="65" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#334155">power_w = 230 &times; i_rms_a</text>
+          <text x="417" y="83" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#334155">step_cost_eur = kWh &times; price</text>
+          <text x="417" y="101" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#334155">t_target_c, mode</text>
+          <text x="417" y="118" text-anchor="middle" font-size="10" fill="#64748b">Commits each row immediately</text>
+
+          <!-- Arrows to SQLite -->
+          <path d="M 545 75 L 605 75" stroke="#64748b" stroke-width="1.8" fill="none" marker-end="url(#arr)" />
+
+          <!-- Right: SQLite DB -->
+          <rect x="610" y="14" width="262" height="122" rx="10" fill="#f0fdf4" stroke="#2ca02c" stroke-width="1.6" />
+          <text x="741" y="36" text-anchor="middle" font-size="12.5" font-weight="700" fill="#14532d">SQLite: data/history.db</text>
+          <rect x="626" y="46" width="230" height="22" rx="5" fill="#ffffff" stroke="#bbf7d0" />
+          <text x="741" y="61" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#0f172a">1. telemetry (every 5 s + CSV)</text>
+          <rect x="626" y="74" width="230" height="22" rx="5" fill="#ffffff" stroke="#bbf7d0" />
+          <text x="741" y="89" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#0f172a">2. water_draws (per shower)</text>
+          <rect x="626" y="102" width="230" height="22" rx="5" fill="#ffffff" stroke="#bbf7d0" />
+          <text x="741" y="117" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#0f172a">3. thermal_params (hourly)</text>
+        </svg>
+      </div>
+
+      <!-- Database Table 1: telemetry (full width, live interactive) -->
+      <div class="table-wrap" style="margin-bottom: 14px;">
+        <div class="table-caption">
+          <span>Table 1: <code>telemetry</code> (logged every 5 s &middot; click any row to select sample <em>k</em>)</span>
+          <span id="tblWindowTag" class="mono">dt = 5 s</span>
+        </div>
+        <table class="data-table" style="font-size: 0.78rem;">
+          <thead>
+            <tr>
+              <th>Row <em>k</em></th>
+              <th>time</th>
+              <th>t_water_c</th>
+              <th>i_rms_a</th>
+              <th>power_w</th>
+              <th>price_eur_kwh</th>
+              <th>step_cost_eur</th>
+              <th>relay_state</th>
+            </tr>
+          </thead>
+          <tbody id="storedTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Database Tables 2 & 3 side by side with concrete example rows -->
+      <div class="two-col">
+        <div class="table-wrap">
+          <div class="table-caption">
+            <span>Table 2: <code>water_draws</code></span>
+            <span class="mono">per shower event</span>
+          </div>
+          <table class="data-table" style="font-size: 0.76rem;">
+            <thead>
+              <tr>
+                <th>timestamp</th>
+                <th>duration_s</th>
+                <th>delta_t_c</th>
+                <th>est_energy</th>
+                <th>est_liters</th>
+              </tr>
+            </thead>
+            <tbody id="drawsTableBody"></tbody>
+          </table>
         </div>
 
         <div class="table-wrap">
           <div class="table-caption">
-            <span>Sample of Stored Rows in <code>history.db</code> (click any row to inspect pair <em>k &rarr; k+1</em>)</span>
-            <span id="tblWindowTag" class="mono">dt = 5 s</span>
+            <span>Table 3: <code>thermal_params</code></span>
+            <span class="mono">hourly OLS fit</span>
           </div>
-          <table class="data-table">
+          <table class="data-table" style="font-size: 0.76rem;">
             <thead>
               <tr>
-                <th>Row <em>k</em></th>
                 <th>timestamp</th>
-                <th>t_water_c</th>
-                <th>i_rms_a</th>
-                <th>power_w</th>
-                <th>relay</th>
+                <th>r_th (K/W)</th>
+                <th>c_th (kJ/K)</th>
+                <th>heater_w</th>
+                <th>fit_rmse</th>
               </tr>
             </thead>
-            <tbody id="storedTableBody"></tbody>
+            <tbody id="paramsTableBody"></tbody>
           </table>
         </div>
       </div>
-
-      <div id="pairInspector" class="pair-bar"></div>
     </section>
 
     <div class="flow-arrow">&darr;</div>
@@ -824,8 +951,10 @@
         <span class="legend-item"><span class="sw-line" style="background: var(--green); border-top: 2px dashed var(--green); height: 0;"></span>Updated 1R1C Model</span>
         <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.22); border: 1px solid var(--orange);"></span>Heater ON (~2,000 W)</span>
         <span class="legend-item"><span class="sw-box" style="background: rgba(214, 39, 40, 0.22); border: 1px solid var(--red);"></span>Shower Draw (Filtered Out)</span>
-        <span class="legend-item"><span class="sw-box" style="background: #0f172a; border-radius: 50%;"></span>Selected Pair (click or hover chart)</span>
+        <span class="legend-item"><span class="sw-box" style="background: #0f172a; border-radius: 50%;"></span>Selected Pair (click or drag chart)</span>
       </div>
+
+      <div id="pairInspector" class="pair-bar"></div>
     </section>
 
     <div class="flow-arrow">&darr;</div>
@@ -837,9 +966,10 @@
         <h2>Fitting (<em>a</em>, <em>b</em>) by Ordinary Least Squares</h2>
       </div>
       <p class="stage-intro">
-        With no shower draw, the 1R1C physics equation is a straight linear relation in two unknowns,
-        <em>a</em> and <em>b</em>. Ordinary least squares fits both constants simultaneously across every valid
-        ON and OFF pair in under 1 millisecond.
+        With no shower draw, the 1R1C physics equation is a single linear plane in two inputs
+        (<em>P<sub>elec,k</sub></em> and <em>T<sub>k</sub> &minus; T<sub>amb</sub></em>). In our code, ordinary
+        least squares solves for <em>a</em> and <em>b</em> simultaneously across all valid ON and OFF pairs in one
+        matrix call (under 1 ms). Below, we show the two 2D cross-sections first, followed by the actual 3D plane.
       </p>
 
       <div class="eq-banner">
@@ -873,6 +1003,33 @@
         <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.72); border-radius: 50%;"></span>Valid ON pair</span>
         <span class="legend-item"><span class="sw-box" style="background: var(--red);"></span>Filtered shower outlier</span>
         <span class="legend-item"><span class="sw-line" style="background: #0f172a;"></span>Best-fit OLS line</span>
+      </div>
+
+      <div class="plane3d-wrap">
+        <div class="plane3d-bar">
+          <div>
+            <div class="plot-title" style="margin-bottom: 2px;">Actual 3D OLS Regression Plane (Single Simultaneous Fit)</div>
+            <div style="font-size: 0.79rem; color: var(--muted);">Drag to rotate &middot; Scroll to zoom &middot; Both 2D plots above are the front (0 kW) and back (2 kW) edges of this plane.</div>
+          </div>
+          <div class="plane3d-btns">
+            <button id="v3dIso" class="mini-btn" type="button" style="background: var(--blue); color: #fff; border-color: var(--blue);">3D Isometric</button>
+            <button id="v3dPower" class="mini-btn" type="button">Power Slope (a)</button>
+            <button id="v3dTemp" class="mini-btn" type="button">Temp Slope (&minus;b)</button>
+            <label class="chk-label" style="margin-left: 4px; font-size: 0.8rem;">
+              <input id="chk3dRes" type="checkbox" checked />
+              Residual lines
+            </label>
+          </div>
+        </div>
+        <div id="stage3dBox" class="plane3d-stage">
+          <canvas id="cv3dPlane" height="390"></canvas>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="sw-box" style="background: rgba(31, 119, 180, 0.85); border-radius: 50%;"></span>OFF pairs (0 kW)</span>
+          <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.9); border-radius: 50%;"></span>ON pairs (~2 kW)</span>
+          <span class="legend-item"><span class="sw-box" style="background: var(--red); border-radius: 50%;"></span>Shower outliers</span>
+          <span class="legend-item"><span class="swatch-plane"></span>Fitted 3D plane</span>
+        </div>
       </div>
     </section>
 
@@ -1281,8 +1438,10 @@
       return lo === hi ? s[lo] : s[lo] + (idx - lo) * (s[hi] - s[lo]);
     }
 
+    const START_SEC = 17 * 3600 + 50 * 60; // 17:50:00 so the 20-min kettle run crosses 18:00:00
+
     function fmtTime(stepIdx, dtS) {
-      const totalSec = 18 * 3600 + stepIdx * dtS;
+      const totalSec = START_SEC + stepIdx * dtS;
       const hh = Math.floor(totalSec / 3600) % 24;
       const mm = Math.floor((totalSec % 3600) / 60);
       const ss = Math.floor(totalSec % 60);
@@ -1517,12 +1676,14 @@
       document.getElementById("tblWindowTag").textContent = `dt = ${cfg.dtS} s`;
 
       renderStoredTable();
+      renderDbExampleTables();
       renderPairBar();
       renderStage4();
       renderStage5();
       drawTimeline();
       drawScatterOff();
       drawScatterOn();
+      drawPlane3D();
       drawResidual();
     }
 
@@ -1555,14 +1716,20 @@
         const pVal = i < n ? sim.powerW[i] : sim.powerW[n - 1];
         const iVal = i < n ? sim.iRms[i] : sim.iRms[n - 1];
         const uVal = i < n ? sim.relay[i] : sim.relay[n - 1];
+        const hrOfStep = Math.floor((START_SEC + i * sim.cfg.dtS) / 3600) % 24;
+        const priceNow = TARIFFS.solar[hrOfStep];
+        const stepKwh = (pVal * (sim.cfg.dtS / 3600.0)) / 1000.0;
+        const stepCost = stepKwh * priceNow;
         const tag = i === selectedK ? `${i} (k)` : i === selectedK + 1 ? `${i} (k+1)` : `${i}`;
 
         html += `<tr class="${cls}" data-k="${Math.min(i, n - 1)}">` +
           `<td>${tag}</td>` +
           `<td>${fmtTime(i, sim.cfg.dtS)}</td>` +
-          `<td>${sim.tMeas[i].toFixed(2)} °C</td>` +
-          `<td>${iVal.toFixed(2)} A</td>` +
-          `<td>${pVal.toFixed(0)} W</td>` +
+          `<td>${sim.tMeas[i].toFixed(2)}°C</td>` +
+          `<td>${iVal.toFixed(2)}A</td>` +
+          `<td>${pVal.toFixed(0)}W</td>` +
+          `<td>€${priceNow.toFixed(2)}</td>` +
+          `<td>€${stepCost.toFixed(4)}</td>` +
           `<td>${uVal}</td>` +
           `</tr>`;
       }
@@ -1576,13 +1743,118 @@
       });
     }
 
+    function renderDbExampleTables() {
+      const drawsBody = document.getElementById("drawsTableBody");
+      const paramsBody = document.getElementById("paramsTableBody");
+      if (!drawsBody || !paramsBody || !sim) return;
+
+      const isKettle = mode === "kettle";
+      const liveEv = sim.mainEvent;
+      const shStart = sim.cfg.showerStart;
+      const shEnd = sim.cfg.showerStart + sim.cfg.showerLen + 1;
+
+      // Table 2: water_draws reacts live to selectedK (before / during / after shower)
+      const baseDraws = isKettle
+        ? [
+            { ts: "09:14:20", dur: "35 s", dt: "21.4°C", en: "42.3 Wh", vol: "0.68 L" },
+            { ts: "13:42:05", dur: "40 s", dt: "24.8°C", en: "49.0 Wh", vol: "0.79 L" },
+          ]
+        : [
+            { ts: "07:12:00", dur: "480 s", dt: "13.2°C", en: "1.23 kWh", vol: "26.5 L" },
+            { ts: "13:20:00", dur: "420 s", dt: "11.5°C", en: "1.07 kWh", vol: "23.1 L" },
+          ];
+
+      if (sim.includeShower && liveEv) {
+        if (selectedK >= shEnd) {
+          baseDraws.push({
+            ts: fmtTime(shStart, sim.cfg.dtS),
+            dur: `${liveEv.durationS.toFixed(0)} s`,
+            dt: `${liveEv.deltaTC.toFixed(1)}°C`,
+            en: isKettle ? `${(liveEv.energyKwh * 1000).toFixed(1)} Wh` : `${liveEv.energyKwh.toFixed(2)} kWh`,
+            vol: `${liveEv.estLiters.toFixed(isKettle ? 2 : 1)} L`,
+            cls: "row-shower",
+          });
+        } else if (selectedK >= shStart) {
+          const elapsedS = Math.max(sim.cfg.dtS, (selectedK - shStart + 1) * sim.cfg.dtS);
+          baseDraws.push({
+            ts: fmtTime(shStart, sim.cfg.dtS),
+            dur: `${elapsedS.toFixed(0)} s`,
+            dt: "in RAM",
+            en: "not saved",
+            vol: "yet",
+            cls: "row-k1",
+          });
+        } else {
+          baseDraws.push({
+            ts: "(no new draw)",
+            dur: "-",
+            dt: "-",
+            en: "-",
+            vol: "-",
+            cls: "",
+          });
+        }
+      }
+
+      drawsBody.innerHTML = baseDraws
+        .map(
+          (r) =>
+            `<tr class="${r.cls || ""}">` +
+            `<td>${r.ts}</td>` +
+            `<td>${r.dur}</td>` +
+            `<td>${r.dt}</td>` +
+            `<td>${r.en}</td>` +
+            `<td>${r.vol}</td>` +
+            `</tr>`
+        )
+        .join("");
+
+      // Table 3: thermal_params is strictly append-only (1 new row inserted at the top of each hour)
+      const rmse = Math.max(0.01, sim.noiseStd * 1.15);
+      const paramRows = [];
+      const curTotalSec = START_SEC + selectedK * sim.cfg.dtS;
+      const latestHour = Math.floor(curTotalSec / 3600); // 17 before 18:00:00, 18 at/after 18:00:00, ...
+
+      for (let hAbs = latestHour - 2; hAbs <= latestHour; hAbs++) {
+        const isLatest = hAbs === latestHour;
+        const hrsSince15 = Math.max(0, hAbs - 15);
+        const conv = Math.min(1.0, hrsSince15 / 3.0);
+        const rVal = sim.rNom * 1.06 * (1 - conv) + sim.rFinal * conv;
+        const cVal = sim.cNom * 0.95 * (1 - conv) + sim.cFinal * conv;
+        const hrClock = ((hAbs % 24) + 24) % 24;
+        paramRows.push({
+          ts: `${String(hrClock).padStart(2, "0")}:00:00`,
+          r: rVal.toFixed(3),
+          c: (cVal / 1000).toFixed(2),
+          w: sim.cfg.heaterW.toFixed(0),
+          err: `${(rmse + (1 - conv) * 0.04).toFixed(2)}°C`,
+          cls: isLatest ? "row-k" : "",
+        });
+      }
+
+      paramsBody.innerHTML = paramRows
+        .map(
+          (r) =>
+            `<tr class="${r.cls}">` +
+            `<td>${r.ts}</td>` +
+            `<td>${r.r}</td>` +
+            `<td>${r.c}</td>` +
+            `<td>${r.w === "-" ? "-" : r.w + " W"}</td>` +
+            `<td>${r.err}</td>` +
+            `</tr>`
+        )
+        .join("");
+    }
+
     function syncSelected() {
       renderStoredTable();
+      renderDbExampleTables();
       renderPairBar();
       renderStage5();
       drawTimeline();
       drawScatterOff();
       drawScatterOn();
+      drawPlane3D();
       drawResidual();
     }
 
@@ -2004,6 +2276,282 @@
       ctx.restore();
     }
 
+    // Embedded 3D OLS Plane Renderer (Stage 3)
+    let yaw3d = -0.68, pitch3d = 0.42, zoom3d = 1.05;
+    let targetYaw3d = yaw3d, targetPitch3d = pitch3d, targetZoom3d = zoom3d;
+    let anim3d = false;
+
+    function project3D(nx, ny, nz, cx, cy, scale) {
+      const cosY = Math.cos(yaw3d), sinY = Math.sin(yaw3d);
+      const cosP = Math.cos(pitch3d), sinP = Math.sin(pitch3d);
+      const rx = nx * cosY - ny * sinY;
+      const ry = nx * sinY + ny * cosY;
+      const rz = nz;
+      const py = ry * cosP - rz * sinP;
+      const pz = ry * sinP + rz * cosP;
+      const camDist = 5.2;
+      const persp = camDist / (camDist - py);
+      return { sx: cx + rx * scale * persp, sy: cy - pz * scale * persp, depth: py };
+    }
+
+    function drawPlane3D() {
+      const canvas = document.getElementById("cv3dPlane");
+      if (!canvas || !sim) return;
+      const { ctx, w, h } = prepCanvas(canvas, 390);
+
+      const n = sim.relay.length;
+      const stride = mode === "boiler" ? 3 : 1;
+      const cleanX = [], cleanZ = [];
+      const pts = [];
+      for (let k = 0; k < n; k += stride) {
+        const x = sim.deltaAmb[k];
+        const y = sim.powerW[k] / 1000.0;
+        const z = sim.dTdt[k] * 60.0;
+        const zPlane = (sim.aRaw * sim.powerW[k] - sim.bRaw * x) * 60.0;
+        pts.push({ k, x, y, z, zPlane, valid: sim.valid[k], isShower: sim.isShower[k], on: sim.powerW[k] > 200 });
+        if (!sim.isShower[k]) {
+          cleanX.push(x);
+          cleanZ.push(z);
+        }
+      }
+
+      let xMin = cleanX.length ? Math.floor(percentile(cleanX, 2) - 1.5) : 45;
+      let xMax = cleanX.length ? Math.ceil(percentile(cleanX, 98) + 1.5) : 60;
+      if (xMax - xMin < 6) { xMin -= 3; xMax += 3; }
+
+      const yMin = 0.0, yMax = 2.0;
+      const zCorners = [
+        (sim.aRaw * 0 - sim.bRaw * xMin) * 60,
+        (sim.aRaw * 0 - sim.bRaw * xMax) * 60,
+        (sim.aRaw * 2000 - sim.bRaw * xMin) * 60,
+        (sim.aRaw * 2000 - sim.bRaw * xMax) * 60,
+      ];
+      let zMin = Math.min(...cleanZ, ...zCorners);
+      let zMax = Math.max(...cleanZ, ...zCorners);
+      const zSpan = Math.max(0.25, zMax - zMin);
+      zMin -= zSpan * 0.22;
+      zMax += zSpan * 0.14;
+
+      const norm = (x, y, z) => [
+        ((x - xMin) / (xMax - xMin)) * 2 - 1,
+        ((y - yMin) / (yMax - yMin)) * 2 - 1,
+        ((z - zMin) / (zMax - zMin)) * 2 - 1,
+      ];
+
+      const cx = w * 0.50;
+      const cy = h * 0.53;
+      const scale = Math.min(w, h) * 0.30 * zoom3d;
+      const P = (nx, ny, nz) => project3D(nx, ny, nz, cx, cy, scale);
+      const showRes = document.getElementById("chk3dRes").checked;
+
+      // Bounding cube + floor grid
+      ctx.save();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const t = -1 + (2 * i) / 4;
+        const a1 = P(t, -1, -1), a2 = P(t, 1, -1);
+        ctx.beginPath(); ctx.moveTo(a1.sx, a1.sy); ctx.lineTo(a2.sx, a2.sy); ctx.stroke();
+        const b1 = P(-1, t, -1), b2 = P(1, t, -1);
+        ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+      }
+      const corners = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1],
+      ].map(([x, y, z]) => P(x, y, z));
+      ctx.strokeStyle = "#cbd5e1";
+      for (const [i, j] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]) {
+        ctx.beginPath(); ctx.moveTo(corners[i].sx, corners[i].sy); ctx.lineTo(corners[j].sx, corners[j].sy); ctx.stroke();
+      }
+      ctx.restore();
+
+      // Depth-sorted plane mesh + residuals + points
+      const drawList = [];
+      const gridN = 9;
+      for (let ix = 0; ix < gridN; ix++) {
+        for (let iy = 0; iy < gridN; iy++) {
+          const fx0 = ix / gridN, fx1 = (ix + 1) / gridN;
+          const fy0 = iy / gridN, fy1 = (iy + 1) / gridN;
+          const quad = [[fx0, fy0], [fx1, fy0], [fx1, fy1], [fx0, fy1]].map(([fx, fy]) => {
+            const x = xMin + fx * (xMax - xMin);
+            const y = yMin + fy * (yMax - yMin);
+            const z = (sim.aRaw * (y * 1000) - sim.bRaw * x) * 60;
+            const [nx, ny, nz] = norm(x, y, Math.max(zMin, Math.min(zMax, z)));
+            return P(nx, ny, nz);
+          });
+          const avgDepth = (quad[0].depth + quad[1].depth + quad[2].depth + quad[3].depth) * 0.25;
+          const fyMid = (fy0 + fy1) * 0.5;
+          const rC = Math.round(31 + fyMid * (230 - 31));
+          const gC = Math.round(119 + fyMid * (126 - 119));
+          const bC = Math.round(180 + fyMid * (34 - 180));
+          drawList.push({
+            type: "quad",
+            depth: avgDepth - 0.01,
+            quad,
+            fill: `rgba(${rC}, ${gC}, ${bC}, 0.24)`,
+            stroke: `rgba(${rC}, ${gC}, ${bC}, 0.45)`,
+          });
+        }
+      }
+
+      for (const pt of pts) {
+        const zC = Math.max(zMin, Math.min(zMax, pt.z));
+        const zpC = Math.max(zMin, Math.min(zMax, pt.zPlane));
+        const [nx, ny, nz] = norm(pt.x, pt.y, zC);
+        const [, , nzp] = norm(pt.x, pt.y, zpC);
+        const pDot = P(nx, ny, nz);
+        const pPlane = P(nx, ny, nzp);
+        if (showRes) {
+          drawList.push({
+            type: "res",
+            depth: (pDot.depth + pPlane.depth) * 0.5 - 0.002,
+            p0: pDot,
+            p1: pPlane,
+            isShower: pt.isShower,
+          });
+        }
+        drawList.push({ type: "dot", depth: pDot.depth + 0.005, p: pDot, pt });
+      }
+
+      drawList.sort((a, b) => a.depth - b.depth);
+
+      for (const item of drawList) {
+        if (item.type === "quad") {
+          ctx.beginPath();
+          ctx.moveTo(item.quad[0].sx, item.quad[0].sy);
+          ctx.lineTo(item.quad[1].sx, item.quad[1].sy);
+          ctx.lineTo(item.quad[2].sx, item.quad[2].sy);
+          ctx.lineTo(item.quad[3].sx, item.quad[3].sy);
+          ctx.closePath();
+          ctx.fillStyle = item.fill;
+          ctx.fill();
+          ctx.strokeStyle = item.stroke;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        } else if (item.type === "res") {
+          ctx.save();
+          ctx.strokeStyle = item.isShower ? "rgba(214, 39, 40, 0.55)" : "rgba(15, 23, 42, 0.26)";
+          ctx.lineWidth = item.isShower ? 1.2 : 1.0;
+          if (item.isShower) ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(item.p0.sx, item.p0.sy); ctx.lineTo(item.p1.sx, item.p1.sy); ctx.stroke();
+          ctx.restore();
+        } else if (item.type === "dot") {
+          const { sx, sy } = item.p;
+          ctx.fillStyle = item.pt.isShower
+            ? "#d62728"
+            : item.pt.on
+            ? "rgba(230, 126, 34, 0.90)"
+            : "rgba(31, 119, 180, 0.85)";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.arc(sx, sy, item.pt.isShower ? 4.1 : 3.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          if (Math.abs(item.pt.k - selectedK) < stride) {
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(sx, sy, 6.2, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+      }
+
+      // Highlighted axes + labels
+      const origin = P(-1, -1, -1);
+      const axX = P(1, -1, -1), axY = P(-1, 1, -1), axZ = P(-1, -1, 1);
+      ctx.save();
+      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = "#1f77b4"; ctx.beginPath(); ctx.moveTo(origin.sx, origin.sy); ctx.lineTo(axX.sx, axX.sy); ctx.stroke();
+      ctx.strokeStyle = "#e67e22"; ctx.beginPath(); ctx.moveTo(origin.sx, origin.sy); ctx.lineTo(axY.sx, axY.sy); ctx.stroke();
+      ctx.strokeStyle = "#0f172a"; ctx.beginPath(); ctx.moveTo(origin.sx, origin.sy); ctx.lineTo(axZ.sx, axZ.sy); ctx.stroke();
+
+      ctx.font = "10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#475569";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const f of [0, 0.5, 1]) {
+        const p = P(-1 + 2 * f, -1.16, -1);
+        ctx.fillText(`${(xMin + f * (xMax - xMin)).toFixed(0)}°`, p.sx, p.sy);
+      }
+      for (const f of [0, 1]) {
+        const p = P(-1.18, -1 + 2 * f, -1);
+        ctx.fillText(`${(f * 2).toFixed(0)}kW`, p.sx, p.sy);
+      }
+      for (const f of [0, 0.5, 1]) {
+        const p = P(-1.18, -1, -1 + 2 * f);
+        ctx.fillText(`${(zMin + f * (zMax - zMin)).toFixed(mode === "kettle" ? 1 : 2)}`, p.sx, p.sy);
+      }
+
+      ctx.font = "bold 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+      const lblX = P(0, -1.36, -1);
+      ctx.fillStyle = "#1f77b4"; ctx.fillText("T_water - T_amb (°C)", lblX.sx, lblX.sy);
+      const lblY = P(-1.40, 0.1, -1);
+      ctx.fillStyle = "#c2410c"; ctx.fillText("Power P_elec (kW)", lblY.sx, lblY.sy);
+      const lblZ = P(-1.0, -1.0, 1.20);
+      ctx.fillStyle = "#0f172a"; ctx.fillText("Slope dT/dt (°C/min)", lblZ.sx, lblZ.sy);
+      ctx.restore();
+    }
+
+    function setCamera3D(y, p, z, activeId) {
+      targetYaw3d = y; targetPitch3d = p; targetZoom3d = z;
+      ["v3dIso", "v3dPower", "v3dTemp"].forEach((id) => {
+        const b = document.getElementById(id);
+        const on = id === activeId;
+        b.style.background = on ? "var(--blue)" : "#ffffff";
+        b.style.color = on ? "#ffffff" : "var(--text)";
+        b.style.borderColor = on ? "var(--blue)" : "var(--border)";
+      });
+      if (!anim3d) {
+        anim3d = true;
+        requestAnimationFrame(stepCamera3D);
+      }
+    }
+
+    function stepCamera3D() {
+      const k = 0.18;
+      yaw3d += (targetYaw3d - yaw3d) * k;
+      pitch3d += (targetPitch3d - pitch3d) * k;
+      zoom3d += (targetZoom3d - zoom3d) * k;
+      drawPlane3D();
+      if (Math.abs(targetYaw3d - yaw3d) > 0.002 || Math.abs(targetPitch3d - pitch3d) > 0.002 || Math.abs(targetZoom3d - zoom3d) > 0.002) {
+        requestAnimationFrame(stepCamera3D);
+      } else {
+        yaw3d = targetYaw3d; pitch3d = targetPitch3d; zoom3d = targetZoom3d;
+        anim3d = false;
+        drawPlane3D();
+      }
+    }
+
+    (function bind3DControls() {
+      const box = document.getElementById("stage3dBox");
+      let drag = false, lx = 0, ly = 0;
+      box.addEventListener("pointerdown", (e) => {
+        drag = true; anim3d = false; lx = e.clientX; ly = e.clientY;
+        box.setPointerCapture(e.pointerId);
+        ["v3dIso", "v3dPower", "v3dTemp"].forEach((id) => {
+          const b = document.getElementById(id);
+          b.style.background = "#ffffff"; b.style.color = "var(--text)"; b.style.borderColor = "var(--border)";
+        });
+      });
+      box.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        yaw3d += (e.clientX - lx) * 0.009;
+        pitch3d = Math.max(-1.45, Math.min(1.45, pitch3d + (e.clientY - ly) * 0.009));
+        lx = e.clientX; ly = e.clientY;
+        drawPlane3D();
+      });
+      const end = () => { drag = false; };
+      box.addEventListener("pointerup", end);
+      box.addEventListener("pointercancel", end);
+      box.addEventListener("wheel", (e) => {
+        e.preventDefault(); anim3d = false;
+        zoom3d = Math.max(0.65, Math.min(1.85, zoom3d * (e.deltaY > 0 ? 0.93 : 1.07)));
+        drawPlane3D();
+      }, { passive: false });
+
+      document.getElementById("v3dIso").addEventListener("click", () => setCamera3D(-0.68, 0.42, 1.05, "v3dIso"));
+      document.getElementById("v3dPower").addEventListener("click", () => setCamera3D(-Math.PI / 2, 0.08, 1.08, "v3dPower"));
+      document.getElementById("v3dTemp").addEventListener("click", () => setCamera3D(0.0, 0.08, 1.08, "v3dTemp"));
+      document.getElementById("chk3dRes").addEventListener("change", drawPlane3D);
+    })();
+
     function renderStage5() {
       const k = selectedK;
       const obs = sim.obsSmoothMin[k];
@@ -2145,7 +2693,64 @@
       ctx.restore();
     }
 
+    let playing = false;
+    let playRafId = null;
+    let playStartTs = 0;
+    let playStartK = 0;
+
+    function stopPlayback() {
+      playing = false;
+      if (playRafId !== null) {
+        cancelAnimationFrame(playRafId);
+        playRafId = null;
+      }
+      const btn = document.getElementById("btnPlay");
+      if (btn) {
+        btn.innerHTML = "&#9654; Play";
+        btn.style.background = "var(--blue)";
+        btn.style.borderColor = "var(--blue)";
+      }
+    }
+
+    function stepPlayback(nowTs) {
+      if (!playing || !sim) return;
+      const maxK = sim.relay.length - 1;
+      const elapsedMs = nowTs - playStartTs;
+      const nextK = Math.min(maxK, Math.round(playStartK + (elapsedMs / 10000.0) * maxK));
+      if (nextK !== selectedK) {
+        selectedK = nextK;
+        syncSelected();
+      }
+      if (nextK >= maxK) {
+        stopPlayback();
+        return;
+      }
+      playRafId = requestAnimationFrame(stepPlayback);
+    }
+
+    function togglePlayback() {
+      if (!sim) return;
+      if (playing) {
+        stopPlayback();
+        return;
+      }
+      const maxK = sim.relay.length - 1;
+      if (selectedK >= maxK) {
+        selectedK = 0;
+        syncSelected();
+      }
+      playing = true;
+      playStartK = selectedK;
+      playStartTs = performance.now();
+      const btn = document.getElementById("btnPlay");
+      btn.innerHTML = "&#9646;&#9646; Pause";
+      btn.style.background = "var(--orange)";
+      btn.style.borderColor = "var(--orange)";
+      playRafId = requestAnimationFrame(stepPlayback);
+    }
+
     function setPreset(newMode) {
+      stopPlayback();
       mode = newMode;
       const cfg = PRESETS[mode];
       document.getElementById("btnKettle").classList.toggle("active", mode === "kettle");
@@ -2167,8 +2772,11 @@
       document.getElementById(id).addEventListener("change", runSimulation);
     });
 
+    document.getElementById("btnPlay").addEventListener("click", togglePlayback);
+
     document.getElementById("slTime").addEventListener("input", (e) => {
       if (!sim) return;
+      stopPlayback();
       selectedK = parseInt(e.target.value, 10);
       syncSelected();
     });
@@ -2178,6 +2786,7 @@
     const cvResidual = document.getElementById("cvResidual");
     function pickFromAxis(canvas, e) {
       if (!sim) return;
+      stopPlayback();
       const rect = canvas.getBoundingClientRect();
       const plotW = rect.width - 64 - 16;
       const x = e.clientX - rect.left - 64;
@@ -2215,6 +2824,7 @@
         drawTimeline();
         drawScatterOff();
         drawScatterOn();
+        drawPlane3D();
         drawResidual();
       }
       if (habitSim) drawHabit();
