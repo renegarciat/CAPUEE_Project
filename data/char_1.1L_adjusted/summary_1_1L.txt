@@ -1,0 +1,21 @@
+========================================================================
+1R1C CHARACTERIZATION — 1.1 L KNOWN-VOLUME ADJUSTMENT
+Source: data/char_kettle_20261217_194523.csv
+========================================================================
+  Known Water Volume   : 1.10 L
+  Fixed C_th (1.1 L)   : 4604.6 J/K  (4.60 kJ/K)
+  Measured P_heater    : 2078.7 W
+  Mean Ambient T_amb   : 23.50 °C
+------------------------------------------------------------------------
+  Clean Cooling Pairs  : 299 of 310 OFF pairs
+  Fitted Cooling Rate b: 1.796023e-04 1/s
+  Time Constant tau    : 92.80 min  (1.55 h)
+  Adjusted R_th        : 1.2092 K/W
+  1-step Cooling RMSE  : 0.0525 °C
+  Settled Cool Rollout : 1.013 °C  (t >= 4.0 min)
+  Full Heat+Cool RMSE  : 3.305 °C
+------------------------------------------------------------------------
+  Comparison vs. Original Unconstrained OLS:
+    Original OLS : C_th = 4.21 kJ/K (~1.01 L), R_th = 0.910 K/W, tau = 63.9 min
+    Adjusted 1.1L: C_th = 4.60 kJ/K ( 1.10 L), R_th = 1.209 K/W, tau = 92.8 min
+========================================================================

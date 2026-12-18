@@ -73,6 +73,10 @@ class SensorlessDrawDetector:
         Feed one new temperature reading from the ESP32.
         Returns a finalized DrawEvent when an active hot-water draw ends, else None.
         """
+        # Ignore disconnected-sensor glitches (e.g. DS18B20 -127.0°C 1-Wire CRC hiccup)
+        if t_water_c <= 0.0 or t_water_c >= 120.0:
+            return None
+
         if self._ema_temp is None:
             self._ema_temp = t_water_c
             self._prev_temp = t_water_c

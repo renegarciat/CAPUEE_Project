@@ -52,8 +52,8 @@ KETTLE_PROTOTYPE = PlantConfig(
     t_cold_inlet_c=18.0,
     t_min_eco_c=45.0,
     t_comfort_c=65.0,
-    t_max_safe_c=92.0,
-    t_hard_cutoff_c=95.0,
-    legionella_temp_c=90.0,
+    t_max_safe_c=78.0,
+    t_hard_cutoff_c=80.0,
+    legionella_temp_c=75.0,
     draw_residual_thresh_c_per_min=1.5,
 )

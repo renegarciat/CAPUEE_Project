@@ -1,0 +1,181 @@
+{
+  "date": "2026-12-17",
+  "fetched_at": "2026-12-17T21:45:49.706854+01:00",
+  "timezone": "Europe/Madrid",
+  "geo_limit": "peninsular",
+  "geo_id": "8741",
+  "source": "REE_APIDATOS_PVPC",
+  "co2_source": "PRICE_TIER_ESTIMATE",
+  "p25_eur_kwh": 0.19848,
+  "p75_eur_kwh": 0.28355,
+  "hours": [
+    {
+      "hour": 0,
+      "hour_iso": "2026-12-17T00:00:00.000+01:00",
+      "price_eur_kwh": 0.22185,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 1,
+      "hour_iso": "2026-12-17T01:00:00.000+01:00",
+      "price_eur_kwh": 0.20106,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 2,
+      "hour_iso": "2026-12-17T02:00:00.000+01:00",
+      "price_eur_kwh": 0.17849,
+      "co2_g_kwh": 90.0,
+      "price_tier": "CHEAP"
+    },
+    {
+      "hour": 3,
+      "hour_iso": "2026-12-17T03:00:00.000+01:00",
+      "price_eur_kwh": 0.17678,
+      "co2_g_kwh": 90.0,
+      "price_tier": "CHEAP"
+    },
+    {
+      "hour": 4,
+      "hour_iso": "2026-12-17T04:00:00.000+01:00",
+      "price_eur_kwh": 0.1766,
+      "co2_g_kwh": 90.0,
+      "price_tier": "CHEAP"
+    },
+    {
+      "hour": 5,
+      "hour_iso": "2026-12-17T05:00:00.000+01:00",
+      "price_eur_kwh": 0.17628,
+      "co2_g_kwh": 90.0,
+      "price_tier": "CHEAP"
+    },
+    {
+      "hour": 6,
+      "hour_iso": "2026-12-17T06:00:00.000+01:00",
+      "price_eur_kwh": 0.19851,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 7,
+      "hour_iso": "2026-12-17T07:00:00.000+01:00",
+      "price_eur_kwh": 0.25288,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 8,
+      "hour_iso": "2026-12-17T08:00:00.000+01:00",
+      "price_eur_kwh": 0.28149,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 9,
+      "hour_iso": "2026-12-17T09:00:00.000+01:00",
+      "price_eur_kwh": 0.25732,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 10,
+      "hour_iso": "2026-12-17T10:00:00.000+01:00",
+      "price_eur_kwh": 0.31212,
+      "co2_g_kwh": 210.0,
+      "price_tier": "PEAK"
+    },
+    {
+      "hour": 11,
+      "hour_iso": "2026-12-17T11:00:00.000+01:00",
+      "price_eur_kwh": 0.28971,
+      "co2_g_kwh": 210.0,
+      "price_tier": "PEAK"
+    },
+    {
+      "hour": 12,
+      "hour_iso": "2026-12-17T12:00:00.000+01:00",
+      "price_eur_kwh": 0.27566,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 13,
+      "hour_iso": "2026-12-17T13:00:00.000+01:00",
+      "price_eur_kwh": 0.26977,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 14,
+      "hour_iso": "2026-12-17T14:00:00.000+01:00",
+      "price_eur_kwh": 0.19839,
+      "co2_g_kwh": 90.0,
+      "price_tier": "CHEAP"
+    },
+    {
+      "hour": 15,
+      "hour_iso": "2026-12-17T15:00:00.000+01:00",
+      "price_eur_kwh": 0.20015,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 16,
+      "hour_iso": "2026-12-17T16:00:00.000+01:00",
+      "price_eur_kwh": 0.2169,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 17,
+      "hour_iso": "2026-12-17T17:00:00.000+01:00",
+      "price_eur_kwh": 0.24832,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 18,
+      "hour_iso": "2026-12-17T18:00:00.000+01:00",
+      "price_eur_kwh": 0.32872,
+      "co2_g_kwh": 210.0,
+      "price_tier": "PEAK"
+    },
+    {
+      "hour": 19,
+      "hour_iso": "2026-12-17T19:00:00.000+01:00",
+      "price_eur_kwh": 0.31778,
+      "co2_g_kwh": 210.0,
+      "price_tier": "PEAK"
+    },
+    {
+      "hour": 20,
+      "hour_iso": "2026-12-17T20:00:00.000+01:00",
+      "price_eur_kwh": 0.32244,
+      "co2_g_kwh": 210.0,
+      "price_tier": "PEAK"
+    },
+    {
+      "hour": 21,
+      "hour_iso": "2026-12-17T21:00:00.000+01:00",
+      "price_eur_kwh": 0.30847,
+      "co2_g_kwh": 210.0,
+      "price_tier": "PEAK"
+    },
+    {
+      "hour": 22,
+      "hour_iso": "2026-12-17T22:00:00.000+01:00",
+      "price_eur_kwh": 0.2088,
+      "co2_g_kwh": 145.0,
+      "price_tier": "NORMAL"
+    },
+    {
+      "hour": 23,
+      "hour_iso": "2026-12-17T23:00:00.000+01:00",
+      "price_eur_kwh": 0.18621,
+      "co2_g_kwh": 90.0,
+      "price_tier": "CHEAP"
+    }
+  ]
+}

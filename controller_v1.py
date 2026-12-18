@@ -24,9 +24,9 @@ class PricePercentileController:
 
         # Dynamic setpoints adapted to kettle prototype vs domestic 80L boiler
         if plant.volume_liters < 10.0:
-            self.t_cheap_c = 90.0
-            self.t_normal_c = 75.0
-            self.t_peak_c = 60.0
+            self.t_cheap_c = 76.0
+            self.t_normal_c = 66.0
+            self.t_peak_c = 55.0
         else:
             self.t_cheap_c = 70.0
             self.t_normal_c = 60.0

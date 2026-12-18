@@ -2,12 +2,13 @@
  * CAPUEE Smart Water Boiler - ESP32 Data Sender & Relay Actuator
  * ---------------------------------------------------------------
  * Follows the UPC CAPUEE course communication style:
- *   - ESP32 -> PC (every ~5s at 115200 bps):  T_water;filteredIrms;relay_state\n
+ *   - ESP32 -> PC (every ~5s at 115200 bps):  T_water;filteredIrms;relay_state;T_amb\n
  *   - PC -> ESP32 (single ASCII char):        'H' (Relay ON) or 'L' (Relay OFF)
  *
- * Reuses:
- *   - ADS1115 I2C 16-bit ADC + 1ms RMS current loop from current-measure.ino
- *   - Analog temperature probe read on A0 from lc2.ino (or optional DS18B20)
+ * Sensors:
+ *   - DS18B20 waterproof probe on D2 (4.7 kOhm pull-up to 3.3V) -> T_water (submerged)
+ *   - LM35 on ADS1115 channel A0                                -> T_amb (room air)
+ *   - SCT-013-030 CT clamp on ADS1115 channel A1                -> I_rms (heater current)
  *
  * Safety:
  *   - Unconditional C++ hard cutoff: forces RELAY OFF if T_water >= T_HARD_CUTOFF_C
@@ -23,19 +24,16 @@
 #define RELAY_PIN         D7      // Do NOT use D0/D1 with USB Serial (on FireBeetle-ESP32, D0=RX0, D1=TX0!)
 #define T_SENSOR_PIN      A0      // Analog temperature probe pin (from lc2.ino)
 
-// Temperature sensor source selection:
-//   USE_TEMP_SENSOR  = 0  -> Dummy 25.0°C (for bench testing without a temp sensor)
-//   USE_ADS1115_TEMP = 1  -> LM35 connected to the external ADS1115 ADC module (recommended, zero dead-zone!)
-//   USE_DS18B20      = 1  -> Waterproof digital DS18B20 probe on D2
-//   (both 0)              -> Analog LM35 connected directly to ESP32 pin A0
-#define USE_TEMP_SENSOR   1
-#define USE_ADS1115_TEMP  1
-#define ADS1115_TEMP_CH   0       // ADS1115 channel for LM35: 0=A0, 2=A2, 3=A3 (A1 is used by SCT-013 CT)
-#define ADS1115_CT_CH     1       // ADS1115 channel for SCT-013 current transformer (A1)
+// Temperature sensor configuration:
+//   - Water temperature (submerged): Waterproof digital DS18B20 probe on D2 (USE_DS18B20 = 1)
+//     (Requires OneWire + DallasTemperature libraries + 4.7 kOhm pull-up between DATA and 3.3V)
+//   - Ambient room temperature: Existing LM35 on ADS1115 channel A0 (USE_ADS1115_AMBIENT = 1)
+#define USE_TEMP_SENSOR     1
+#define USE_DS18B20         1
+#define USE_ADS1115_AMBIENT 1
+#define ADS1115_TEMP_CH     0       // ADS1115 channel for ambient LM35: 0=A0 (A1 is SCT-013 CT)
+#define ADS1115_CT_CH       1       // ADS1115 channel for SCT-013 current transformer (A1)
 
-// Set to 1 if using a waterproof digital DS18B20 probe on D2 instead of LM35
-// (Requires OneWire + DallasTemperature libraries installed in Arduino IDE)
-#define USE_DS18B20       0
 #if USE_DS18B20
   #include <OneWire.h>
   #include <DallasTemperature.h>
@@ -49,7 +47,7 @@
 #define RELAY_OFF         LOW
 
 // Hardware thermal safety & USB watchdog limits
-const double T_HARD_CUTOFF_C       = 95.0;   // Unconditional kettle safety limit (°C)
+const double T_HARD_CUTOFF_C       = 80.0;   // Unconditional kettle safety limit (°C) — protects DS18B20 probe cable
 const double T_SENSOR_MIN_VALID_C  = 0.0;    // Detect disconnected sensor fault
 const unsigned long WATCHDOG_MS    = 60000;  // 60s timeout if PC stops responding
 
@@ -116,10 +114,7 @@ float read_ads_voltage() {
   return raw * 4.096f / 32768.0f;
 }
 
-double read_water_temperature() {
-#if !USE_TEMP_SENSOR
-  return 25.0;  // Safe bench-test value when no temperature probe is connected yet
-#elif USE_ADS1115_TEMP
+double read_lm35_ads1115() {
   // Switch ADS1115 momentarily from CT channel (A1) to LM35 channel (A0)
   select_ads1115_channel(ADS1115_TEMP_CH);
   delay(5);  // Wait >2 conversion periods at 860 SPS (1.16 ms/sample) for settled reading
@@ -131,28 +126,45 @@ double read_water_temperature() {
   }
   double v_lm35 = v_sum / 5.0;
 
-  // Switch ADS1115 right back to SCT-013 current channel (A1) and reset RMS timer
+  // Switch ADS1115 right back to SCT-013 current channel (A1)
   select_ads1115_channel(ADS1115_CT_CH);
   delay(5);
-  time_ant_us = micros();
 
   // LM35 outputs 10 mV per °C (0.01 V/°C) with zero dead-zone on ADS1115
-  double tempC = (v_lm35 / 0.01) + T_ANALOG_OFFSET_C;
-  return tempC;
+  return (v_lm35 / 0.01) + T_ANALOG_OFFSET_C;
+}
+
+double read_water_temperature() {
+#if !USE_TEMP_SENSOR
+  return 25.0;
 #elif USE_DS18B20
   ds18b20.requestTemperatures();
   double tempC = ds18b20.getTempCByIndex(0);
+  // Reset RMS loop timer after DS18B20 conversion (~750 ms) so next dt_s stays accurate
+  time_ant_us = micros();
+  return tempC;
+#elif USE_ADS1115_AMBIENT
+  double tempC = read_lm35_ads1115();
+  time_ant_us = micros();
   return tempC;
 #else
-  // Average 10 quick analog reads on ESP32 A0
   long adc_sum = 0;
   for (int i = 0; i < 10; i++) {
     adc_sum += analogRead(T_SENSOR_PIN);
   }
   double adc_avg = adc_sum / 10.0;
   double v_sens = adc_avg * 3.3 / 4095.0;
-  double tempC = (v_sens / 0.01) + T_ANALOG_OFFSET_C;
+  return (v_sens / 0.01) + T_ANALOG_OFFSET_C;
+#endif
+}
+
+double read_ambient_temperature() {
+#if USE_ADS1115_AMBIENT
+  double tempC = read_lm35_ads1115();
+  time_ant_us = micros();
   return tempC;
+#else
+  return 21.0;  // Default room temperature fallback if no ambient sensor is wired
 #endif
 }
 
@@ -256,14 +268,17 @@ void loop() {
     accumulated_counter = 0;
 
     double t_water = read_water_temperature();
+    double t_amb = read_ambient_temperature();
     last_t_water_c = t_water;
     apply_relay_with_safety(t_water);
 
-    // Course semicolon-separated format: T_water;I_rms;relay_state\n
+    // Course semicolon-separated format: T_water;I_rms;relay_state;T_amb\n
     Serial.print(t_water, 2);
     Serial.print(";");
     Serial.print(filtered_irms, 3);
     Serial.print(";");
-    Serial.println(current_relay_state);
+    Serial.print(current_relay_state);
+    Serial.print(";");
+    Serial.println(t_amb, 2);
   }
 }

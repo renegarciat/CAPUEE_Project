@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlparse
 from redElectricaAPI import fetch_or_load_daily_prices
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+DATA_DIR = os.path.abspath(os.environ.get("CAPUEE_DATA_DIR") or os.path.join(BASE_DIR, "data"))
 CSV_PATH = os.path.join(DATA_DIR, "telemetry_log.csv")
 DB_PATH = os.path.join(DATA_DIR, "history.db")
 PRICES_PATH = os.path.join(DATA_DIR, "prices_today.json")

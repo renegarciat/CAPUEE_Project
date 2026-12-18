@@ -35,7 +35,7 @@ from serial_manager import MockSerialManager, SerialManager
 from telegram_bot import TelegramBotBridge, load_telegram_credentials, read_override
 
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+DATA_DIR = os.environ.get("CAPUEE_DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 CSV_PATH = os.path.join(DATA_DIR, "telemetry_log.csv")
 DB_PATH = os.path.join(DATA_DIR, "history.db")
 PRICES_PATH = os.path.join(DATA_DIR, "prices_today.json")
@@ -46,8 +46,18 @@ OVERRIDE_PATH = os.path.join(DATA_DIR, "state_override.json")
 TEST_TARGET_TEMP_C: Optional[float] = None
 
 
-def read_override_state(now: datetime) -> Tuple[bool, str]:
+def read_override_state(now: datetime, override_path: Optional[str] = None) -> Tuple[bool, str]:
     """Read (away_mode, manual_relay) written by Telegram bot or dashboard."""
+    path = override_path or OVERRIDE_PATH
+    if override_path and os.path.abspath(path) != os.path.abspath(OVERRIDE_PATH):
+        if not os.path.exists(path):
+            return False, ""
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            return bool(raw.get("away_mode", False)), (raw.get("manual_relay") or "")
+        except Exception:
+            return False, ""
     ov = read_override(now)
     return ov["away_mode"], (ov["manual_relay"] or "")
 
@@ -63,6 +73,11 @@ def main() -> None:
     parser.add_argument("--force-api", action="store_true", help="Force fresh REE API fetch ignoring today's cache")
     parser.add_argument("--no-telegram", action="store_true", help="Disable background Telegram bot listener even if .env is configured")
     parser.add_argument(
+        "--data-dir",
+        default=DATA_DIR,
+        help="Output folder for telemetry_log.csv, history.db, prices_today.json, and state_override.json",
+    )
+    parser.add_argument(
         "--target-temp",
         type=float,
         default=TEST_TARGET_TEMP_C,
@@ -70,7 +85,13 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    os.makedirs(DATA_DIR, exist_ok=True)
+    data_dir = os.path.abspath(args.data_dir)
+    csv_path = os.path.join(data_dir, "telemetry_log.csv")
+    db_path = os.path.join(data_dir, "history.db")
+    prices_path = os.path.join(data_dir, "prices_today.json")
+    override_path = os.path.join(data_dir, "state_override.json")
+
+    os.makedirs(data_dir, exist_ok=True)
     plant = KETTLE_PROTOTYPE if args.plant == "kettle" else BOILER_80L
     target_override_c = args.target_temp if (args.target_temp is not None and args.target_temp > 0) else None
     if target_override_c is not None:
@@ -97,13 +118,13 @@ def main() -> None:
             print("[TELEGRAM] Disabled (set TELEGRAM_BOT_TOKEN in .env to enable remote commands).")
 
     # 1. Fetch or load today's 24-hour electricity prices from Red Electrica (REE)
-    prices_data = fetch_or_load_daily_prices(cache_path=PRICES_PATH, force_refresh=args.force_api)
+    prices_data = fetch_or_load_daily_prices(cache_path=prices_path, force_refresh=args.force_api)
     p25 = float(prices_data["p25_eur_kwh"])
     p75 = float(prices_data["p75_eur_kwh"])
     print(f"[API] Loaded {prices_data['date']} prices ({prices_data['source']}) | P25=€{p25:.4f} | P75=€{p75:.4f}")
 
     # 2. Initialize Edge-AI Engine (handles SQLite + CSV logging, draw detection, Twin, and MPC) & Iter 1 controller
-    engine = EdgeAIEngine(plant=plant, db_path=DB_PATH)
+    engine = EdgeAIEngine(plant=plant, db_path=db_path)
     iter1_ctrl = PricePercentileController(plant=plant)
     if target_override_c is not None:
         iter1_ctrl.t_cheap_c = plant.t_comfort_c
@@ -118,7 +139,7 @@ def main() -> None:
         print(f"[SERIAL] Connecting to ESP32 on {args.port} at {args.baud} bps...")
         ser_mgr = SerialManager(port=args.port, baudrate=args.baud)
 
-    print(f"[CTRL] Active mode: {args.mode.upper()} | Logging to {CSV_PATH}")
+    print(f"[CTRL] Active mode: {args.mode.upper()} | Logging to {csv_path}")
     print("-" * 92)
     print(f"{'Time':<10} {'T_water':>8} {'I_rms':>7} {'Power':>7} {'Price':>9} {'Target':>8} {'Mode':<10} {'Cmd':>4}")
     print("-" * 92)
@@ -137,12 +158,12 @@ def main() -> None:
 
             # Refresh prices automatically if calendar day rolls over
             if now.strftime("%Y-%m-%d") != prices_data["date"]:
-                prices_data = fetch_or_load_daily_prices(cache_path=PRICES_PATH)
+                prices_data = fetch_or_load_daily_prices(cache_path=prices_path)
                 p25 = float(prices_data["p25_eur_kwh"])
                 p75 = float(prices_data["p75_eur_kwh"])
 
             price_now = float(prices_data["hours"][hour_idx]["price_eur_kwh"])
-            away_mode, manual_relay = read_override_state(now)
+            away_mode, manual_relay = read_override_state(now, override_path=override_path)
             engine.set_away_mode(away_mode)
 
             # Decide target setpoint & relay command ('H' or 'L')
@@ -196,7 +217,7 @@ def main() -> None:
                 i_rms_a=frame.i_rms_a,
                 relay_state=frame.relay_state,
                 price_eur_kwh=price_now,
-                csv_path=CSV_PATH,
+                csv_path=csv_path,
                 mode_override=mode_tag,
             )
 

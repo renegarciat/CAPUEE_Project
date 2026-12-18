@@ -43,6 +43,7 @@ class TelemetryFrame:
     t_water_c: float
     i_rms_a: float
     relay_state: int
+    t_amb_c: Optional[float] = None
     raw_line: str = ""
 
 
@@ -56,15 +57,17 @@ def parse_serial_line(line: str, fallback_temp_c: float = 25.0) -> Optional[Tele
     if not clean:
         return None
 
-    # Preferred course semicolon format: float;float;int
+    # Preferred course semicolon format: float;float;int[;float]
     if ";" in clean:
         parts = [p.strip() for p in clean.split(";") if p.strip() != ""]
         if len(parts) >= 3:
             try:
+                t_amb = float(parts[3]) if len(parts) >= 4 else None
                 return TelemetryFrame(
                     t_water_c=float(parts[0]),
                     i_rms_a=max(0.0, float(parts[1])),
                     relay_state=1 if int(float(parts[2])) != 0 else 0,
+                    t_amb_c=t_amb,
                     raw_line=clean,
                 )
             except ValueError:
@@ -157,11 +160,13 @@ class MockSerialManager:
         # Step physical kettle temperature forward
         self.t_water_c = self.twin.step_temperature(self.t_water_c, self.relay_state, self.dt_sim_s)
         i_rms = (self.plant.heater_power_w / 230.0) if self.relay_state == 1 else 0.0
-        raw = f"{self.t_water_c:.2f};{i_rms:.3f};{self.relay_state}"
+        t_amb = self.plant.t_ambient_c
+        raw = f"{self.t_water_c:.2f};{i_rms:.3f};{self.relay_state};{t_amb:.2f}"
         return TelemetryFrame(
             t_water_c=self.t_water_c,
             i_rms_a=i_rms,
             relay_state=self.relay_state,
+            t_amb_c=t_amb,
             raw_line=raw,
         )
 

@@ -14,18 +14,18 @@ After reviewing currently installed boilers and assessing the purchase of a real
 ---
 ## 2. System Definition
 
-We first define our real-life scenario before translating it into code. Because we are building a scaled prototype, we compare our target full-size residential water heater directly against our toy model. Using the same `2,000 W` heating power on a `1.7 L` uninsulated mass compresses a multi-hour domestic heating and cooling cycle into a few minutes, which lets us test the full closed-loop hardware and price-control stack live in the lab.
+We first define our real-life scenario before translating it into code. Because we are building a scaled prototype, we compare our target full-size residential water heater directly against our toy model. Using the same `2,000 W` heating power on a `1.0 L` uninsulated mass compresses a multi-hour domestic heating and cooling cycle into a few minutes, which lets us test the full closed-loop hardware and price-control stack live in the lab.
 
 | Physical / Control Parameter | Domestic Boiler | Kettle | Notes |
 | :--- | :--- | :--- | :--- |
-| **Water Volume ($V$)** | `80.0 L` | `1.7 L` | `47x` smaller |
-| **Rated Heater Power ($P_{\text{heater}}$)** | `2,000 W` (`~8.7 A` at `230 V`) | `2,000 W` (`~8.7 to 9.3 A` at `230 V`) | Identical |
-| **Thermal Capacitance ($C_{\text{th}} = m c_p$)** | `334.9 kJ/K` (`93.0 Wh/K`) | `7.12 kJ/K` (`1.98 Wh/K`) | Kettle heats up `~47x` faster per degree (`~17 °C/min`) |
-| **Operating Temp. Swing ($T_{\text{min,eco}}$ to $T_{\text{max,safe}}$)** | `38 °C` to `70 °C` | `45 °C` to `92 °C` | Wider temperature span partially offsets smaller mass |
-| **Hardware Safety Cutoff ($T_{\text{cutoff}}$)** | `75 °C` | `95 °C` | Prevents boiling and steam auto-shutoff on the kettle |
-| **Usable Stored Energy ($\Delta Q$ across swing)** | `2.98 kWh` (`~89 min` full charge) | `0.093 kWh` (`93 Wh`, `~2.8 min` full charge) | Full charge cycle completes inside a short lab demo |
-| **Thermal Resistance ($R_{\text{th}}$ to ambient)** | `0.65 K/W` (polyurethane foam insulation) | `0.35 K/W` (uninsulated kettle wall) | Higher heat loss lets us observe natural cooling live |
-| **Cooling Time Constant ($\tau = R_{\text{th}} C_{\text{th}}$)** | `~60.5 hours` | `~41.5 minutes` | Scales a 24-hour thermal battery cycle down to `< 1 hour` |
+| **Water Volume ($V$)** | `80.0 L` | `1.0 L` | `80x` smaller |
+| **Rated Heater Power ($P_{\text{heater}}$)** | `2,000 W` (`~8.7 A` at `230 V`) | `2,000 W` (`~9.0 A` measured at `230 V`) | Identical |
+| **Thermal Capacitance ($C_{\text{th}} = m c_p$)** | `334.9 kJ/K` (`93.0 Wh/K`) | `4.19 kJ/K` (`1.16 Wh/K`) | Kettle heats up `~80x` faster per degree (`~29 °C/min`) |
+| **Operating Temp. Swing ($T_{\text{min,eco}}$ to $T_{\text{max,safe}}$)** | `38 °C` to `70 °C` | `45 °C` to `78 °C` | Capped below `80 °C` to protect the submerged DS18B20 probe cable |
+| **Hardware Safety Cutoff ($T_{\text{cutoff}}$)** | `75 °C` | `80 °C` | Prevents boiling and protects the probe cable |
+| **Usable Stored Energy ($\Delta Q$ across swing)** | `2.98 kWh` (`~89 min` full charge) | `0.038 kWh` (`38.4 Wh`, `~1.2 min` full charge) | Full charge cycle completes inside a short lab demo |
+| **Thermal Resistance ($R_{\text{th}}$ to ambient)** | `0.65 K/W` (polyurethane foam insulation) | `0.91 K/W` (measured on 1 L benchtop kettle) | Higher loss per liter lets us observe natural cooling live |
+| **Cooling Time Constant ($\tau = R_{\text{th}} C_{\text{th}}$)** | `~60.5 hours` | `~63.5 minutes` | Scales a multi-day thermal battery cycle down to `~1 hour` |
 | **Ambient / Cold Inlet Temp. ($T_{\text{amb}} / T_{\text{inlet}}$)** | `20 °C` / `15 °C` | `21 °C` / `18 °C` | Cold tap-water refills simulate household shower draws |
 
 ### Part 1: Base Model Definition
@@ -34,6 +34,8 @@ We model the tank using a standard **first-order lumped-capacitance energy balan
 
 $$C_{\text{th}} \frac{dT_{\text{water}}(t)}{dt} = P_{\text{heater}} \cdot u(t) - \frac{T_{\text{water}}(t) - T_{\text{amb}}}{R_{\text{th}}} - \dot{Q}_{\text{draw}}(t)$$
 
+![alt text](image.png) 
+
 In this formulation, $C_{\text{th}} = m \cdot c_p$ (`J/K`) is the thermal capacitance of the water mass, $R_{\text{th}}$ (`K/W`) is the effective thermal resistance of the tank walls to the surrounding room ($T_{\text{amb}}$), $P_{\text{heater}} \cdot u(t)$ is the electrical power controlled by the relay ($u(t) \in \{0, 1\}$), and $\dot{Q}_{\text{draw}}(t) = \dot{m}(t) c_p (T_{\text{water}}(t) - T_{\text{inlet}})$ is the thermal power extracted during a hot-water draw.
 
  With no water draw ($\dot{Q}_{\text{draw}} = 0$) and constant relay state $u \in \{0, 1\}$, this differential equation has an exponential solution with time constant $\tau = R_{\text{th}} C_{\text{th}}$ and steady-state asymptote $T_{\infty} = T_{\text{amb}} + R_{\text{th}} P_{\text{heater}} u$:
@@ -41,10 +43,10 @@ In this formulation, $C_{\text{th}} = m \cdot c_p$ (`J/K`) is the thermal capaci
 $$T_{\text{water}}(t) = T_{\infty} + \left(T_0 - T_{\infty}\right) e^{-t / \tau}$$
 
 #### Part 1.1. Kettle Model
-Plugging in our proposed kettle parameters ($V = 1.7\text{ L} \Rightarrow C_{\text{th}} = 7{,}116\text{ J/K}$, $R_{\text{th}} = 0.35\text{ K/W}$, $P_{\text{heater}} = 2{,}000\text{ W}$, $T_{\text{amb}} = 21^\circ\text{C}$) gives $\tau = 2{,}491\text{ s} \approx 0.69\text{ h}$ (`41.5 min`), which lets us simulate how a baseline thermostat holding a fixed `75 ± 2 °C` (`73 °C to 77 °C`) hysteresis band behaves over a 1-hour window:
-* **Initial cooling from setpoint ($u = 0$):** Starting at $T_0 = 75^\circ\text{C}$ with the relay off ($T_{\infty} = 21^\circ\text{C}$), standby losses cool the water down to the lower boundary ($73^\circ\text{C}$) in `~1.6 min`.
-* **Short heating pulse ($u = 1$):** Reaching $73^\circ\text{C}$ switches the `2.0 kW` heater on ($T_{\infty} = 721^\circ\text{C}$), driving the water right up to the upper boundary ($77^\circ\text{C}$) in `~15.5 seconds`.
-* **Repeated cycling ($u = 0 \leftrightarrow 1$):** At $77^\circ\text{C}$, the relay switches off and the water cools back to $73^\circ\text{C}$ every `~3.1 min`, firing roughly `18` short `2.0 kW` pulses every hour.
+Plugging in our characterized 1.0 L kettle parameters ($V = 1.0\text{ L} \Rightarrow C_{\text{th}} = 4{,}186\text{ J/K}$, $R_{\text{th}} = 0.91\text{ K/W}$, $P_{\text{heater}} = 2{,}000\text{ W}$, $T_{\text{amb}} = 21^\circ\text{C}$) gives $\tau = 3{,}809\text{ s} \approx 1.06\text{ h}$ (`63.5 min`), which lets us simulate how a baseline thermostat holding a fixed `66 ± 2 °C` (`64 °C to 68 °C`) hysteresis band behaves over a 1-hour window:
+* **Initial cooling from setpoint ($u = 0$):** Starting at $T_0 = 66^\circ\text{C}$ with the relay off ($T_{\infty} = 21^\circ\text{C}$), standby losses cool the water down to the lower boundary ($64^\circ\text{C}$) in `~2.9 min`.
+* **Short heating pulse ($u = 1$):** Reaching $64^\circ\text{C}$ switches the `2.0 kW` heater on, driving the water right up to the upper boundary ($68^\circ\text{C}$) in `~8.6 seconds`.
+* **Repeated cycling ($u = 0 \leftrightarrow 1$):** At $68^\circ\text{C}$, the relay switches off and the water cools back to $64^\circ\text{C}$ every `~5.8 min`, firing roughly `10` short `2.0 kW` pulses every hour.
 
 ![Baseline 1R1C Hysteresis Behavior](docs/thermal_model_kettle.png)
 
@@ -57,13 +59,13 @@ For our scaled down model, we represent an `8-minute` shower with a `40 s` event
 
 ![Standby Hysteresis Interrupted by a Shower Event](docs/thermal_model_shower.png)
 
-As we can see in the previous graph, the lowest peak band should be 60 +- 2 °C. The highest peak band is mainly defined by the bolier's physical properties, but for an uncompressed system such as the one that we are analyzing, we cannot go beyond boiling temperature. So the range of temperature is 58 -92.
+As we can see in the previous graph, the lowest peak band should stay at `55 ± 2 °C` (`53 °C to 57 °C`), while on the upper end we cap the kettle at `78 °C` (`80 °C` hard cutoff) to avoid boiling and protect the submerged temperature probe cable.
 
 #### Part 1.3. Pricing Ranges 
-Now that we know the wide temperature range where our plant (kettle) can be, we introduce a price term into our controller that shifts the hysteresis band across three electricity price regimes:
-* **Normal Price (`0.16 €/kWh`, between $P_{25}$ and $P_{75}$):** The average temperature is **`75 °C`**.
-* **Cheap Price (`0.05 €/kWh`, $\le P_{25}$):** The average temperature is **`90 °C`**.
-* **Expensive Price (`0.32 €/kWh`, $\ge P_{75}$):** The average temperature is **`60 °C`**.
+Now that we know the operating temperature range of our 1.0 L kettle prototype, we introduce a price term into our controller that shifts the hysteresis band across three electricity price regimes:
+* **Normal Price (between $P_{25}$ and $P_{75}$):** The average temperature is **`66 °C`** (`64 °C to 68 °C`).
+* **Cheap Price ($\le P_{25}$):** The average temperature is **`76 °C`** (`74 °C to 78 °C`).
+* **Expensive Price ($\ge P_{75}$):** The average temperature is **`55 °C`** (`53 °C to 57 °C`).
 
 ![Price-Driven Hysteresis Control](docs/thermal_model_price_control.png)
 
@@ -121,7 +123,7 @@ Rolling the resulting policy forward from the current measured temperature produ
 1. **Kettle:** The physical water container and resistive heating element. It acts as our thermal mass.
 2. **Temperature Sensor:** A waterproof temperature probe immersed in the kettle water to provide real-time thermal feedback ($T_{\text{water}}$).
 3. **Current Sensor (Load Monitoring):** **SCT-013-030** current transformer ($30\text{ A} / 1\text{ V}$, $R_{\text{shunt}} = 33.3\ \Omega$) paired with an **ADS1115 16-bit I2C ADC**. This measures the AC current ($I_{\text{rms}}$) drawn by the kettle to verify relay actuation and compute exact energy consumption ($\text{Wh}$) and cost savings (€).
-4. **MCU (ESP32 + FireBeetle Gravity I/O Shield, Data Sender & Actuator Only):** It samples the sensors, streams the telemetry frame over USB UART to the local computer, toggles the relay when commanded, and enforces a single local safety cutoff ($T_{\text{water}} \ge 95^\circ\text{C}$).
+4. **MCU (ESP32 + FireBeetle Gravity I/O Shield, Data Sender & Actuator Only):** It samples the sensors, streams the telemetry frame over USB UART to the local computer, toggles the relay when commanded, and enforces a single local safety cutoff ($T_{\text{water}} \ge 80^\circ\text{C}$).
 5. **Relay:** A $5\text{ V}$ control / $230\text{ V AC}$ power relay connected in series with the kettle's power cord. It switches the heating element `ON` or `OFF` based on commands from the MCU.
 6. **Local Host Computer (Laptop) & Cloud APIs:** A local computer runs all the Python intelligence: querying Red Eléctrica (ESIOS) and Electricity Maps APIs, logging telemetry to `.csv`/SQLite, running both Iteration 1 control and Iteration 2 AI models, and serving the live **Streamlit** dashboard.
 ### Schematic
@@ -186,10 +188,10 @@ Instead of waiting for water to get cold and paying whatever price the grid asks
 
 | Market Regime | Price Condition ($P_{\text{now}}$) | Boiler Target ($T_{\text{target}}$) | Prototype Target ($T_{\text{target}}$) | Physical Behavior |
 | :--- | :--- | :--- | :--- | :--- |
-| **Off-Peak / Solar Valley** | $P_{\text{now}} \le P_{25\text{th percentile}}$ (e.g., $€0.04/\text{kWh}$) | **$70^\circ\text{C}$** (Thermal Charge) | **$90^\circ\text{C} - 95^\circ\text{C}$** | Relay switches **ON** until water reaches max storage temperature. Stores cheap energy as thermal mass. |
-| **Normal / Mid-Tier** | $P_{25\text{th}} < P_{\text{now}} < P_{75\text{th}}$ | **$60^\circ\text{C}$** (Standard Comfort) | **$75^\circ\text{C}$** | Standard hysteresis control ($\pm 2^\circ\text{C}$ deadband) maintains normal hot water readiness. |
-| **Peak Price Spike** | $P_{\text{now}} \ge P_{75\text{th percentile}}$ (e.g., $€0.29/\text{kWh}$) | **$50^\circ\text{C}$** (Safety Minimum) | **$60^\circ\text{C}$** | Target drops to minimum acceptable level. Relay stays **OFF** and the tank coasts on stored heat. |
-| **Hardware Safety Limit** | Any price | **$75^\circ\text{C}$ Hard Cutoff** | **$96^\circ\text{C}$ Hard Cutoff** | Enforced directly in C++ on the ESP32 regardless of Python commands to prevent boiling dry or overheating. |
+| **Off-Peak / Solar Valley** | $P_{\text{now}} \le P_{25\text{th percentile}}$ (e.g., $€0.04/\text{kWh}$) | **$70^\circ\text{C}$** (Thermal Charge) | **$76^\circ\text{C}$** (`74–78 °C`) | Relay switches **ON** until water reaches max storage temperature. Stores cheap energy as thermal mass. |
+| **Normal / Mid-Tier** | $P_{25\text{th}} < P_{\text{now}} < P_{75\text{th}}$ | **$60^\circ\text{C}$** (Standard Comfort) | **$66^\circ\text{C}$** (`64–68 °C`) | Standard hysteresis control ($\pm 2^\circ\text{C}$ deadband) maintains normal hot water readiness. |
+| **Peak Price Spike** | $P_{\text{now}} \ge P_{75\text{th percentile}}$ (e.g., $€0.29/\text{kWh}$) | **$50^\circ\text{C}$** (Safety Minimum) | **$55^\circ\text{C}$** (`53–57 °C`) | Target drops to minimum acceptable level. Relay stays **OFF** and the tank coasts on stored heat. |
+| **Hardware Safety Limit** | Any price | **$75^\circ\text{C}$ Hard Cutoff** | **$80^\circ\text{C}$ Hard Cutoff** | Enforced directly in C++ on the ESP32 regardless of Python commands to prevent boiling dry or overheating the probe cable. |
 
 ---
 
@@ -206,7 +208,7 @@ flowchart TD
     end
 
     subgraph FeatureEng["2. Event Detection & Thermal Identification"]
-        DRAW_DET["Water Draw Event Detector\n(Detects rapid dT/dt < 0 when Relay = OFF)"]
+        DRAW_DET["Water Draw Event Detector\n(Detects negative dT/dt residuals for Relay ON or OFF)"]
         RC_EST["1R1C Thermal Parameter Estimator\n(Learns cooling constant τ_loss & heating rate k_heat)"]
         DB[("Local Time-Series Store\n(Historical CSV / SQLite)")]
     end
@@ -238,9 +240,9 @@ flowchart TD
 ### Core Structural Modules of the Edge-AI Layer
 
 #### Module A: Sensorless Shower / Water-Draw Detector
-We do not need an expensive plumbing flow-meter to know when the user uses hot water. By observing the first derivative of the water temperature ($\frac{dT_{\text{water}}}{dt}$) while the relay is `OFF`, the system distinguishes between two physical regimes:
-* **Natural Standby Cooling:** Very slow, predictable exponential temperature decay ($\frac{dT}{dt} \approx -0.5^\circ\text{C/hour}$ in a real boiler, or $-0.5^\circ\text{C/min}$ in our uninsulated kettle).
-* **Active Hot Water Draw (Shower Event):** When hot water leaves the tank and cold tap water enters, the temperature drops sharply ($\frac{dT}{dt} \ll \text{standby rate}$). The detector flags these drops and logs a binary usage event (`water_draw = 1`) along with the estimated thermal energy extracted.
+We do not need an expensive plumbing flow-meter to know when the user uses hot water. By comparing the measured temperature slope ($\frac{dT_{\text{water}}}{dt}$) against the matched-EMA slope predicted by our 1R1C model for the active relay state (`ON` or `OFF`), the system distinguishes between normal operation and an open tap:
+* **Normal Heating or Standby Cooling:** The observed slope matches the 1R1C expectation ($\frac{dT}{dt} \approx -0.5^\circ\text{C/hour}$ when `OFF` in a real boiler, or rising at $P_{\text{heater}}/C_{\text{th}}$ when `ON`), keeping the residual near zero.
+* **Active Hot Water Draw (Shower Event):** When hot water leaves the tank and cold tap water enters, the temperature drops far below the expected slope ($r_k \ll 0$) regardless of whether the heater is `ON` or `OFF`. The detector flags these negative residuals and logs a draw event along with its duration, temperature drop, and estimated thermal energy extracted.
 
 #### Module B: Online Thermal Digital Twin (1R1C Model Identification)
 To know *how early* to start heating before a 07:30 AM shower, the AI learns the physical thermodynamics of the specific kettle or boiler using a first-order thermal resistance-capacitance model:
@@ -275,9 +277,66 @@ The complete Edge-AI implementation lives in [`edge_ai/`](edge_ai/) using only `
 
 To run the unit tests and the 21-day simulation benchmark from `CAPUEE_Project/`:
 ```bash
-python3 -m unittest edge_ai/test_edge_ai.py -v
-python3 -m edge_ai.benchmark_savings
+.venv/bin/python -m unittest edge_ai/test_edge_ai.py -v
+.venv/bin/python -m edge_ai.benchmark_savings
 ```
+
+---
+
+## 5. How to Run (Command Summary)
+
+Run all commands from inside `CAPUEE_Project/` using the local virtual environment (`.venv/bin/python`).
+
+### 1. Live Closed-Loop Controller (`main_loop.py`)
+```bash
+# Edge-AI mode (24h Bellman DP MPC + online 1R1C calibration + draw detection)
+.venv/bin/python main_loop.py --port /dev/ttyUSB0 --mode edge_ai
+
+# Iteration 1 mode (Price-adaptive hysteresis from daily REE P25/P75 percentiles)
+.venv/bin/python main_loop.py --port /dev/ttyUSB0 --mode iter1
+
+# Log into a clean, isolated output folder (keeps existing data/ untouched)
+.venv/bin/python main_loop.py --port /dev/ttyUSB0 --mode edge_ai --data-dir data/fresh_run
+
+# Offline dry-run without hardware plugged in
+.venv/bin/python main_loop.py --mock --mode edge_ai --steps 20 --no-telegram
+```
+*(Useful flags: `--plant boiler` for 80 L preset, `--target-temp 65` for a fixed bench setpoint, `--force-api` to refresh REE prices, `--no-telegram` to disable the Telegram bot.)*
+
+### 2. Live Web Dashboard GUI (`smart_boiler_dashboard.py`)
+Open a second terminal to monitor live telemetry and toggle `Auto`, `Force ON`, `Force OFF`, or `Away` at `http://localhost:8501`:
+```bash
+# Default data/ folder
+.venv/bin/python smart_boiler_dashboard.py
+
+# Point GUI to the same isolated folder used by main_loop.py --data-dir
+CAPUEE_DATA_DIR=data/fresh_run .venv/bin/python smart_boiler_dashboard.py
+```
+
+### 3. Hardware Characterization & Draw Tests (`characterize_plant.py`)
+Every run saves a timestamped `.csv` and diagnostic `.png` plot in `data/` without overwriting previous runs:
+```bash
+# Automated 1R1C heat -> cool characterization cycle (relay wired, capped below 80°C)
+.venv/bin/python characterize_plant.py --port /dev/ttyUSB0 --auto-cycle --t-high 75 --t-low 65
+
+# Passive logging (manual ON/OFF via wall plug, press Ctrl+C when done to fit)
+.venv/bin/python characterize_plant.py --port /dev/ttyUSB0
+
+# Live sensorless draw detection test (kettle already hot, relay stays OFF while pouring cold water)
+.venv/bin/python characterize_plant.py --port /dev/ttyUSB0 --draw-test
+
+# Re-analyze any saved characterization CSV offline
+.venv/bin/python characterize_plant.py --csv data/char_kettle_YYYYMMDD_HHMMSS.csv --show
+```
+
+### 4. Interactive System Explorable, Unit Tests & 21-Day Benchmark
+* **Interactive web explorable:** Open [`docs/index.html`](docs/index.html) directly in any browser (zero dependencies, works offline).
+* **Unit tests (`edge_ai/test_edge_ai.py`):** Automated software checks that verify sensorless draw detection (no false positives on relay switches), online 1R1C calibration, habit retraining, SQLite/CSV logging, and weekly Legionella scheduling without needing hardware plugged in.
+* **21-day savings benchmark (`edge_ai/benchmark_savings.py`):** An offline 3-week simulation comparing a standard fixed thermostat, Iteration 1 (price-adaptive hysteresis), and Iteration 2 (Bellman DP Edge-AI) against Spanish PVPC prices to measure total electricity cost (€) and energy savings.
+  ```bash
+  .venv/bin/python -m unittest edge_ai/test_edge_ai.py -v
+  .venv/bin/python -m edge_ai.benchmark_savings
+  ```
 
 ---
 

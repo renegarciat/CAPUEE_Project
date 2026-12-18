@@ -68,12 +68,19 @@ class ThermalTwin1R1C:
             t_amb_c: Ambient temperature [°C] (defaults to plant.t_ambient_c).
             blend_prior: Small regularization weight toward previous parameters for online stability.
         """
-        t_amb = self.plant.t_ambient_c if t_amb_c is None else t_amb_c
         t_water = np.asarray(t_water, dtype=float)
         power_w = np.asarray(power_w, dtype=float)
         n = len(t_water)
         if n < 10:
             return self.params
+
+        if t_amb_c is None:
+            t_amb_arr = np.full(n - 1, float(self.plant.t_ambient_c), dtype=float)
+        elif np.ndim(t_amb_c) == 0:
+            t_amb_arr = np.full(n - 1, float(t_amb_c), dtype=float)
+        else:
+            t_amb_raw = np.asarray(t_amb_c, dtype=float)
+            t_amb_arr = t_amb_raw[:-1] if len(t_amb_raw) == n else t_amb_raw
 
         if np.ndim(dt_s) == 0:
             dt = np.full(n - 1, float(dt_s), dtype=float)
@@ -86,7 +93,7 @@ class ThermalTwin1R1C:
 
         dT_dt = (t_water[1:] - t_water[:-1]) / np.maximum(dt, 1e-6)
         p_k = power_w[:-1]
-        delta_amb = t_water[:-1] - t_amb
+        delta_amb = t_water[:-1] - t_amb_arr
 
         # Filter out extreme negative cooling spikes (unflagged showers) on BOTH off and on segments
         off_mask = valid & (p_k < 50.0)

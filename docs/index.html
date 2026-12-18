@@ -817,13 +817,16 @@
       <p class="lead">
       </p>
       <nav class="stage-nav" aria-label="Pipeline stages">
-        <a class="nav-pill" href="#stage1">1. Sensors &amp; Storage</a>
-        <a class="nav-pill" href="#stage2">2. Slopes &amp; Filtering</a>
+        <a class="nav-pill" href="#stage1">1. Data Acquisition</a>
+        <a class="nav-pill" href="#stage2">2. Modeling the Plant</a>
         <a class="nav-pill" href="#stage3">3. OLS Fit</a>
-        <a class="nav-pill" href="#stage4">4. Model Update</a>
-        <a class="nav-pill" href="#stage5">5. Draw Detection</a>
-        <a class="nav-pill" href="#stage6">6. Habit Forecast</a>
-        <a class="nav-pill" href="#stage7">7. 24h Bellman MPC</a>
+        <a class="nav-pill" href="#stage4">4. Hourly Auto-Tuning</a>
+        <a class="nav-pill" href="#stageRelay">5. Relay &amp; Hysteresis</a>
+        <a class="nav-pill" href="#stagePriceBand">6. Price-Adaptive Band</a>
+        <a class="nav-pill" href="#stage5">7. Draw Detection</a>
+        <a class="nav-pill" href="#stage6">8. Habit Forecast</a>
+        <a class="nav-pill" href="#stage7">9. 24h Bellman MPC</a>
+        <a class="nav-pill" href="#stageFull">&#10003; Full Closed Loop</a>
       </nav>
     </header>
 
@@ -831,7 +834,7 @@
     <div class="controls-card">
       <div class="controls-top">
         <div class="seg-group">
-          <button id="btnKettle" class="seg-btn active" type="button">1.7 L Kettle Prototype</button>
+          <button id="btnKettle" class="seg-btn active" type="button">1.0 L Kettle Prototype</button>
           <button id="btnBoiler" class="seg-btn" type="button">80 L Domestic Boiler</button>
         </div>
         <div class="top-toggles">
@@ -873,17 +876,15 @@
     <section id="stage1" class="stage">
       <div class="stage-head">
         <span class="stage-num">1</span>
-        <h2>Data Acquisition and Storage</h2>
+        <h2>Data Acquisition</h2>
       </div>
       <p class="stage-intro">
-        Every 5 seconds, the microcontroller measures water temperature and AC current and sends them over USB
-        to the local computer, which also downloads Spain's 24-hour PVPC electricity prices once per day from
-        Red El&eacute;ctrica (REE). Rather than relying on fixed datasheet guesses, we maintain a live 1R1C
-        mathematical model of the plant that updates every hour from real measurements. All data is logged into
-        three append-only SQLite tables in <span class="code-tag">data/history.db</span>:
-        <span class="code-tag">telemetry</span> (5 s readings, power, and step cost),
-        <span class="code-tag">water_draws</span> (detected showers used to learn user habits), and
-        <span class="code-tag">thermal_params</span> (the hourly calibrated parameters of our plant model).
+        At this first step, we assume the boiler runs on its own <strong>built-in thermostat</strong> (no
+        microcontroller relay yet). Every 5 seconds, the ESP32 reads water temperature (<em>T<sub>w</sub></em>) from
+        the submerged probe, room ambient temperature (<em>T<sub>amb</sub></em>) from an air sensor outside the tank,
+        and heater current (<em>I</em>) from the CT clamp, then sends them over USB to the local
+        computer and logs each reading (along with electrical power <em>P = 230 &times; I</em>) into
+        <span class="code-tag">telemetry</span> inside <span class="code-tag">data/history.db</span>.
       </p>
 
       <!-- Animated Plant -> ESP32 -> PC -> SQLite Diagram -->
@@ -924,11 +925,13 @@
             <path d="M 54 38 L 54 18 L 16 18 L 16 26" fill="none" stroke="#64748b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M 8 26 L 24 26 L 20 32 L 12 32 Z" fill="#475569" />
 
-            <!-- Animated shower droplets (visible only during shower draw) -->
+            <!-- Animated shower droplets + teal Q_draw badge (visible only during shower draw) -->
             <g id="animShowerDrops" style="display: none;">
-              <circle class="anim-drop-1" cx="12" cy="37" r="2.2" fill="#3b82f6" />
-              <circle class="anim-drop-2" cx="16" cy="37" r="2.2" fill="#2563eb" />
-              <circle class="anim-drop-3" cx="20" cy="37" r="2.2" fill="#60a5fa" />
+              <circle class="anim-drop-1" cx="12" cy="37" r="2.2" fill="#06b6d4" />
+              <circle class="anim-drop-2" cx="16" cy="37" r="2.2" fill="#0891b2" />
+              <circle class="anim-drop-3" cx="20" cy="37" r="2.2" fill="#22d3ee" />
+              <rect x="62" y="6" width="54" height="19" rx="5" fill="#ecfeff" stroke="#0891b2" stroke-width="1.3" />
+              <text x="89" y="19" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#0e7490">Q&#775;_draw</text>
             </g>
 
             <!-- Insulated tank shell -->
@@ -937,8 +940,8 @@
 
             <!-- Water fill + animated wave -->
             <g clip-path="url(#tankInnerClip)">
-              <rect id="animWaterFill" x="30" y="60" width="98" height="94" fill="#fb923c" fill-opacity="0.34" style="transition: fill 0.35s ease;" />
-              <path id="animWaterWave" class="anim-wave" d="M 28 60 Q 45 55 62 60 T 96 60 T 132 60 L 132 70 L 28 70 Z" fill="#fb923c" fill-opacity="0.45" style="transition: fill 0.35s ease;" />
+              <rect id="animWaterFill" x="30" y="60" width="98" height="94" fill="#fb923c" fill-opacity="0.56" style="transition: fill 0.25s ease;" />
+              <path id="animWaterWave" class="anim-wave" d="M 28 60 Q 45 55 62 60 T 96 60 T 132 60 L 132 70 L 28 70 Z" fill="#fb923c" fill-opacity="0.68" style="transition: fill 0.25s ease;" />
 
               <!-- Rising micro-bubbles when heater is ON -->
               <g id="animBubbles">
@@ -958,43 +961,39 @@
             <rect x="138" y="55" width="58" height="24" rx="5" fill="#eff6ff" stroke="#1f77b4" stroke-width="1.2" />
             <text id="animPlantTemp" x="167" y="71" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#1e3a8a">75.0°C</text>
 
-            <!-- Current / power badge on heater lead -->
-            <line x1="110" y1="128" x2="140" y2="128" stroke="#475569" stroke-width="2.2" />
-            <rect x="138" y="116" width="58" height="24" rx="5" fill="#fff7ed" stroke="#e67e22" stroke-width="1.2" />
-            <text id="animPlantAmp" x="167" y="132" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#9a3412">8.70 A</text>
+            <!-- Current reading badge (connected only to CT clamp & orange I sense wire) -->
+            <rect x="166" y="116" width="56" height="24" rx="5" fill="#fff7ed" stroke="#e67e22" stroke-width="1.2" />
+            <text id="animPlantAmp" x="194" y="132" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#9a3412">8.70 A</text>
 
             <text id="animPlantTitle" x="82" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Boiler/Kettle</text>
           </g>
 
-          <!-- Continuous sensor wire: Plant -> ESP32 (no moving dots: continuous fast sampling) -->
-          <use href="#pathSensor" stroke="#1f77b4" stroke-width="2.2" fill="none" marker-end="url(#arrBlue)" />
-          <text x="224" y="60" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e40af">T, I</text>
+          <!-- Continuous sensor wires: Plant (T_w, T_amb & I) -> ESP32 -->
+          <path d="M 196 68 L 252 68" stroke="#1f77b4" stroke-width="2.2" fill="none" marker-end="url(#arrBlue)" />
+          <text x="224" y="60" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">T_w</text>
 
-          <!-- AC Mains Power -> Relay Switch -> Heater Coil (controlled by ESP32 GPIO D7) -->
-          <g id="nodeAcRelay">
-            <!-- 230V AC Source -->
-            <circle cx="78" cy="218" r="19" fill="#fef2f2" stroke="#d62728" stroke-width="1.6" />
-            <text x="78" y="216" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#991b1b">230V</text>
-            <text x="78" y="227" text-anchor="middle" font-size="8.5" font-family="monospace" font-weight="700" fill="#991b1b">~ AC</text>
+          <!-- Ambient room temperature sensor (in room air outside tank) -->
+          <rect x="154" y="86" width="52" height="22" rx="5" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" />
+          <text id="animPlantTamb" x="180" y="100.5" text-anchor="middle" font-size="10.2" font-family="monospace" font-weight="700" fill="#334155">21.0°C</text>
+          <path d="M 206 97 L 252 97" stroke="#64748b" stroke-width="2.0" fill="none" marker-end="url(#arrFwd)" />
+          <text x="229" y="91" text-anchor="middle" font-size="8.8" font-weight="700" fill="#475569">T_amb</text>
 
-            <!-- AC feed wire into Relay -->
-            <line x1="97" y1="218" x2="178" y2="218" stroke="#dc2626" stroke-width="2.4" />
+          <path d="M 222 128 L 252 128" stroke="#e67e22" stroke-width="2.2" fill="none" marker-end="url(#arrOrange)" />
+          <text x="236" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="#c2410c">I</text>
 
-            <!-- Relay housing -->
-            <rect id="animRelayBox" x="178" y="196" width="76" height="44" rx="7" fill="#fff7ed" stroke="#e67e22" stroke-width="1.6" />
-            <text x="216" y="209" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9a3412">RELAY</text>
-            <!-- Switch contact terminals -->
-            <circle cx="196" cy="226" r="3" fill="#0f172a" />
-            <circle cx="236" cy="226" r="3" fill="#0f172a" />
-            <!-- Moving contact arm (closed when ON, tilted open when OFF) -->
-            <line id="animRelayArm" x1="196" y1="226" x2="236" y2="226" stroke="#ea580c" stroke-width="2.8" stroke-linecap="round" />
-
-            <!-- Switched AC wire from Relay up to current clamp & heater -->
-            <path id="animAcOutWire" d="M 254 218 L 266 218 L 266 146 L 167 146 L 167 140" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" />
-
-            <!-- Control wire from ESP32 down to Relay coil -->
-            <path d="M 284 156 L 284 182 L 216 182 L 216 196" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrFwd)" />
-            <text x="252" y="177" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#475569">relay u</text>
+          <!-- Direct AC Mains Power -> Heater Coil (no MCU relay control yet in Stage 1) -->
+          <g id="nodeAcDirect">
+            <circle cx="78" cy="216" r="19" fill="#fef2f2" stroke="#d62728" stroke-width="1.6" />
+            <text x="78" y="214" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#991b1b">230V</text>
+            <text x="78" y="225" text-anchor="middle" font-size="8.5" font-family="monospace" font-weight="700" fill="#991b1b">~ AC</text>
+            <!-- CT clamp ring (back half behind AC power wire) -->
+            <path d="M 135 174 A 11 5 0 0 1 157 174" fill="none" stroke="#9a3412" stroke-width="3.2" />
+            <!-- Actual AC power wire feeding heater directly -->
+            <path id="animAcOutWire" d="M 97 216 L 146 216 L 146 128 L 110 128" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linejoin="round" />
+            <!-- CT clamp ring (front half wrapping around AC power wire) + orange sense wire to reading -->
+            <path d="M 135 174 A 11 5 0 0 0 157 174" fill="none" stroke="#ea580c" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M 157 174 L 194 174 L 194 140" fill="none" stroke="#e67e22" stroke-width="1.8" stroke-linejoin="round" />
+            <text x="169" y="187" font-size="8.5" font-family="monospace" font-weight="700" fill="#9a3412">CT</text>
           </g>
 
           <!-- =========================================================
@@ -1033,17 +1032,14 @@
             <text x="329" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">MCU</text>
           </g>
 
-          <!-- USB Serial Link: ESP32 <-> Computer -->
-          <use href="#pathUsbUp" stroke="#93c5fd" stroke-width="2.2" fill="none" marker-end="url(#arrBlue)" />
-          <text x="451" y="66" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e40af">USB: T;I;u</text>
+          <!-- One-way USB Serial Link: ESP32 -> Computer (passive logging in Stage 1) -->
+          <path d="M 412 78 L 490 78" stroke="#93c5fd" stroke-width="2.2" fill="none" marker-end="url(#arrBlue)" />
+          <text x="451" y="66" text-anchor="middle" font-size="9.0" font-weight="600" fill="#1e40af">USB: T;I;T_amb</text>
           <g>
             <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#pathUsbUp" /></animateMotion>
             <rect x="-11" y="-6" width="22" height="12" rx="4" fill="#1f77b4" />
             <text x="0" y="3" text-anchor="middle" font-size="7.5" font-family="monospace" font-weight="700" fill="#ffffff">5s</text>
           </g>
-
-          <use id="animCmdLine" href="#pathUsbDown" stroke="#e67e22" stroke-width="2" stroke-dasharray="4 3" fill="none" marker-end="url(#arrOrange)" />
-          <text id="animCmdLabel" x="451" y="131" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#c2410c">cmd: 'H'</text>
 
           <!-- =========================================================
                3. LOCAL COMPUTER (PYTHON CONTROLLER)
@@ -1057,37 +1053,12 @@
             <rect x="490" y="132" width="196" height="13" rx="5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.2" />
             <rect x="568" y="132" width="40" height="4" rx="2" fill="#94a3b8" />
 
-            <!-- Screen header -->
-            <rect x="509" y="31" width="158" height="18" rx="3" fill="#0f172a" />
-            <text x="516" y="43" font-size="8.5" font-weight="700" fill="#e2e8f0">Python Controller</text>
-
-            <!-- Live calculations inside screen -->
-            <text id="animPcPower" x="517" y="64" font-size="9.6" font-family="monospace" fill="#cbd5e1">P = 230×8.70 = 2001W</text>
-            <text id="animPcCost" x="517" y="81" font-size="9.6" font-family="monospace" fill="#fdba74">cost = €0.0004 / 5s</text>
-            <rect id="animPcBadge" x="517" y="92" width="142" height="22" rx="4" fill="#14532d" />
-            <text id="animPcStatus" x="588" y="106.5" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#86efac">MPC Target: HEAT ('H')</text>
-
+            <!-- Screen content intentionally minimal in Stage 1 -->
             <text x="588" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Local Computer</text>
           </g>
 
-          <!-- =========================================================
-               4. REE MARKET API (HOURLY PVPC)
-               ========================================================= -->
-          <g id="nodeRee">
-            <use href="#pathRee" stroke="#fdba74" stroke-width="2" fill="none" marker-end="url(#arrOrange)" />
-            <circle r="3.6" fill="#e67e22">
-              <animateMotion dur="7.5s" repeatCount="indefinite"><mpath href="#pathRee" /></animateMotion>
-            </circle>
-
-            <rect x="494" y="188" width="188" height="48" rx="10" fill="#fff7ed" stroke="#e67e22" stroke-width="1.5" />
-            <!-- Simple cloud glyph -->
-            <path d="M 516 216 a 6 6 0 0 1 1 -11 a 8 8 0 0 1 15 -2 a 6 6 0 0 1 2 13 z" fill="#fdba74" stroke="#e67e22" stroke-width="1.2" />
-            <text x="544" y="207" font-size="10.5" font-weight="700" fill="#9a3412">REE PVPC API (1x/day)</text>
-            <text id="animReePrice" x="544" y="224" font-size="10.8" font-family="monospace" font-weight="700" fill="#c2410c">price = €0.17 / kWh</text>
-          </g>
-
           <!-- Write Stream: Computer -> SQLite -->
-          <use href="#pathDb" stroke="#86efac" stroke-width="2.2" fill="none" marker-end="url(#arrGreen)" />
+          <path d="M 686 94 L 752 94" stroke="#86efac" stroke-width="2.2" fill="none" marker-end="url(#arrGreen)" />
           <text x="719" y="83" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="#166534">COMMIT</text>
           <g>
             <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#pathDb" /></animateMotion>
@@ -1123,21 +1094,17 @@
             <text x="801" y="60" font-size="9.2" fill="#166534">Local Disk Storage (HDD)</text>
 
             <!-- Table 1: telemetry -->
-            <rect id="animDbTel" x="768" y="74" width="202" height="27" rx="6" fill="#ffffff" stroke="#22c55e" stroke-width="1.4" />
-            <circle cx="780" cy="87.5" r="3.5" fill="#22c55e" class="anim-led" />
-            <text x="790" y="91.5" font-size="10.2" font-family="monospace" font-weight="700" fill="#0f172a">1. telemetry (5s + CSV)</text>
+            <rect id="animDbTel" x="768" y="82" width="202" height="30" rx="6" fill="#ffffff" stroke="#22c55e" stroke-width="1.4" />
+            <circle cx="780" cy="97" r="3.5" fill="#22c55e" class="anim-led" />
+            <text x="790" y="101" font-size="10.2" font-family="monospace" font-weight="700" fill="#0f172a">1. telemetry</text>
 
-            <!-- Table 2: water_draws -->
-            <rect id="animDbDraws" x="768" y="108" width="202" height="27" rx="6" fill="#ffffff" stroke="#bbf7d0" stroke-width="1.2" />
-            <text x="780" y="125.5" font-size="10.2" font-family="monospace" fill="#0f172a">2. water_draws (per shower)</text>
-
-            <text x="869" y="168" text-anchor="middle" font-size="10" fill="#64748b">Live tables shown below</text>
+            <text x="869" y="168" text-anchor="middle" font-size="10" fill="#64748b">Live table shown below</text>
           </g>
         </svg>
       </div>
 
       <!-- Database Table 1: telemetry (full width, live interactive) -->
-      <div class="table-wrap" style="margin-bottom: 14px;">
+      <div class="table-wrap">
         <div class="table-caption">
           <span>Table 1: <code>telemetry</code></span>
           <span id="tblWindowTag" class="mono">dt = 5 s</span>
@@ -1150,32 +1117,9 @@
               <th>t_water_c</th>
               <th>i_rms_a</th>
               <th>power_w</th>
-              <th>price_eur_kwh</th>
-              <th>step_cost_eur</th>
-              <th>relay_state</th>
             </tr>
           </thead>
           <tbody id="storedTableBody"></tbody>
-        </table>
-      </div>
-
-      <!-- Database Table 2: water_draws -->
-      <div class="table-wrap">
-        <div class="table-caption">
-          <span>Table 2: <code>water_draws</code></span>
-          <span class="mono">per shower event</span>
-        </div>
-        <table class="data-table" style="font-size: 0.78rem;">
-          <thead>
-            <tr>
-              <th>timestamp</th>
-              <th>duration_s</th>
-              <th>delta_t_c</th>
-              <th>est_energy</th>
-              <th>est_liters</th>
-            </tr>
-          </thead>
-          <tbody id="drawsTableBody"></tbody>
         </table>
       </div>
     </section>
@@ -1186,55 +1130,103 @@
     <section id="stage2" class="stage">
       <div class="stage-head">
         <span class="stage-num">2</span>
-        <h2>From Stored Rows to Temperature Slopes (and Removing Shower Drops)</h2>
+        <h2>Modeling The Plant</h2>
       </div>
       <p class="stage-intro">
-        Every electric storage boiler (and our kettle prototype) follows a standard first-order 1R1C thermal energy
-        balance:
-        <strong><em>C<sub>th</sub></em> (<em>dT/dt</em>) = <em>P<sub>elec</sub></em>&middot;<em>u</em> &minus; (<em>T</em> &minus; <em>T<sub>amb</sub></em>)/<em>R<sub>th</sub></em> &minus; <em>Q&#775;<sub>draw</sub></em></strong>.
-        So the system can work out of the box with no waiting time, we start with a nominal first approximation of
-        <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em> for the tank size (e.g., 1.7 L kettle or 80 L boiler)
-        and then refine those constants from real data. To learn the tank's true physics, we need clean heating and
-        standby cooling slopes when no water is being drawn (<em>Q&#775;<sub>draw</sub></em> = 0). Every hour, we
-        pull up to the last 5,000 rows from <span class="code-tag">telemetry</span>, compute consecutive-pair slopes
+        Every electric storage boiler follows the same first-order <strong>1R1C thermal energy balance</strong> below.
+        We start with a <strong>first guess</strong> of the tank's thermal capacitance (<em>C<sub>th</sub></em>) and
+        insulation resistance (<em>R<sub>th</sub></em>), and then tune those two constants automatically from data
+        using clean heating and standby cooling slopes when no hot water is being drawn
+        (<em>Q&#775;<sub>draw</sub></em> = 0). Every hour, we pull up to the last 5,000 rows from
+        <span class="code-tag">telemetry</span>, compute consecutive-pair slopes
         (<em>T<sub>k+1</sub> &minus; T<sub>k</sub></em>) / &Delta;<em>t<sub>k</sub></em>, and drop disconnected
-        session gaps (&gt; 300 s). Because the initial <em>R<sub>th</sub></em> and <em>C<sub>th</sub></em> are only
-        approximations, we filter out shower drops using a model-free interquartile range (<strong>IQR</strong>)
-        check on those raw slopes: dropping steep negative outliers below <code>Q25 &minus; 2.5&middot;IQR</code> on
-        Heater-OFF pairs, and below <code>Q25 &minus; 2.0&middot;IQR</code> (or <code>&le; 0</code>) on Heater-ON pairs.
+        session gaps (&gt; 300 s). Since we do not have a flow meter, the way we detect when no hot water is being
+        drawn is by looking for sudden temperature drops with an interquartile range (<strong>IQR</strong>)
+        filter: we split the pairs by <code>power_w</code>, sort each group's slopes, and discard steep
+        negative outliers below <code>Q25 &minus; 2.5&middot;IQR</code> on Heater-OFF pairs and below
+        <code>Q25 &minus; 2.0&middot;IQR</code> (or <code>&le; 0</code>) on Heater-ON pairs.
       </p>
+
+      <div style="text-align: center; margin: 12px 0 16px;">
+        <div class="eq-main">
+          <em>C<sub>th</sub></em> &middot; (<em>dT/dt</em>)
+          &nbsp;=&nbsp;
+          <span style="color: var(--orange); font-weight: 700;"><em>P<sub>elec</sub></em></span>
+          &nbsp;&minus;&nbsp;
+          <span style="color: var(--blue); font-weight: 700;">(<em>T</em> &minus; <em>T<sub>amb</sub></em>)</span> / <em>R<sub>th</sub></em>
+          &nbsp;&minus;&nbsp;
+          <span style="color: #0891b2; font-weight: 700;"><em>Q&#775;<sub>draw</sub></em></span>
+        </div>
+        <div class="eq-note">
+          <strong><em>C<sub>th</sub></em></strong> = thermal mass of the water (J/K),
+          <strong><em>R<sub>th</sub></em></strong> = tank wall insulation (K/W),
+          <strong style="color: var(--orange);"><em>P<sub>elec</sub></em></strong> = measured heater power (W),
+          <strong style="color: var(--blue);"><em>T</em> &minus; <em>T<sub>amb</sub></em></strong> = temperature above room air (&deg;C), and
+          <strong style="color: #0891b2;"><em>Q&#775;<sub>draw</sub></em></strong> = heat lost during a hot-water draw.
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border);">
+          <div>
+            <div style="font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">
+              Heater OFF (<em>P<sub>elec</sub></em> = 0, <em>Q&#775;<sub>draw</sub></em> = 0) &rarr; Cooling coefficient <strong><em>b</em></strong>
+            </div>
+            <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; color: var(--text);">
+              <strong><em>b</em></strong> &nbsp;=&nbsp; 1 / (<em>R<sub>th</sub> C<sub>th</sub></em>) &nbsp;=&nbsp; &minus;(<em>dT/dt</em>) / <span style="color: var(--blue); font-weight: 700;">(<em>T</em> &minus; <em>T<sub>amb</sub></em>)</span>
+            </div>
+            <div style="font-size: 0.77rem; color: var(--muted); margin-top: 3px;">
+              Solved for insulation: <strong><em>R<sub>th</sub></em> = <em>a</em> / <em>b</em></strong>
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.78rem; font-weight: 700; margin-bottom: 3px;">
+              Heater ON (<em>P<sub>elec</sub></em> &gt; 0, <em>Q&#775;<sub>draw</sub></em> = 0) &rarr; Heating coefficient <strong><em>a</em></strong>
+            </div>
+            <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; color: var(--text);">
+              <strong><em>a</em></strong> &nbsp;=&nbsp; 1 / <em>C<sub>th</sub></em> &nbsp;=&nbsp; [<em>dT/dt</em> + <em>b</em><span style="color: var(--blue); font-weight: 700;">(<em>T</em> &minus; <em>T<sub>amb</sub></em>)</span>] / <span style="color: var(--orange); font-weight: 700;"><em>P<sub>elec</sub></em></span>
+            </div>
+            <div style="font-size: 0.77rem; color: var(--muted); margin-top: 3px;">
+              Solved for thermal mass: <strong><em>C<sub>th</sub></em> = 1 / <em>a</em></strong>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 0.78rem; color: var(--muted); margin-top: 8px;">
+          Calling these two combinations <strong><em>a</em> = 1 / <em>C<sub>th</sub></em></strong> and
+          <strong><em>b</em> = 1 / (<em>R<sub>th</sub> C<sub>th</sub></em>)</strong> lets us fit both together in one
+          linear regression in Stage 3, then recover <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em> directly.
+        </div>
+      </div>
 
       <canvas id="cvTimeline" height="250"></canvas>
       <div class="legend">
-        <span class="legend-item"><span class="sw-line" style="background: var(--blue);"></span>Measured <em>T<sub>water</sub>(t)</em></span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--blue);"></span>Measured <em>T(t)</em></span>
         <span class="legend-item"><span class="sw-line" style="background: var(--green); border-top: 2px dashed var(--green); height: 0;"></span>1R1C Model</span>
         <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.22); border: 1px solid var(--orange);"></span>Heater ON</span>
         <span class="legend-item"><span class="sw-box" style="background: rgba(214, 39, 40, 0.22); border: 1px solid var(--red);"></span>Shower Draw</span>
       </div>
 
-      <div style="margin-top: 14px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px;">
+      <div style="margin-top: 18px;">
         <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
-          <div style="font-size: 0.88rem; font-weight: 700; color: var(--text);">
-            Hourly Batch IQR Filter (Split on the Fly by <code>power_w</code>)
+          <div style="font-size: 0.9rem; font-weight: 700; color: var(--text);">
+            IQR Filter
           </div>
           <span id="slopesWindowTag" class="mono" style="font-size: 0.78rem; color: var(--muted);"></span>
         </div>
-        <p style="font-size: 0.82rem; color: var(--muted); margin: 0 0 12px; line-height: 1.55;">
-          We do not keep a separate dataset or label for heating vs. cooling. Once per hour, we split all collected
+        <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 12px; line-height: 1.55;">
+          We split all collected
           pairs by <code>power_w</code>, sort each group's slopes <code>dT/dt</code>, and find the
           <strong>25th (Q25)</strong> and <strong>75th (Q75)</strong> percentiles. The middle-50% box width is
-          <strong>IQR = Q75 &minus; Q25</strong>. Any slope that falls to the left of the red dashed cutoff is a
-          cold-water draw and is discarded before fitting.
+          <strong>IQR = Q75 &minus; Q25</strong>. Any slope to the left of the red dashed cutoff is a cold-water draw
+          and is discarded before fitting.
         </p>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px;">
-          <div style="background: #ffffff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 12px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px;">
+          <div>
             <div style="font-size: 0.82rem; font-weight: 700; color: #1f77b4; margin-bottom: 6px;">
               Cooling (OFF) Slopes: <code>power_w &lt; 50 W</code>
             </div>
             <canvas id="cvIqrOff" height="150"></canvas>
             <div id="iqrOffMath" class="mono" style="font-size: 0.75rem; color: var(--text); margin-top: 6px; line-height: 1.5;"></div>
           </div>
-          <div style="background: #ffffff; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px;">
+          <div>
             <div style="font-size: 0.82rem; font-weight: 700; color: #c2410c; margin-bottom: 6px;">
               Heating (ON) Slopes: <code>power_w &gt; 200 W</code>
             </div>
@@ -1269,8 +1261,10 @@
           <span style="color: var(--blue); font-weight: 700;"><em>b</em></span> &middot; (<em>T<sub>k</sub> &minus; T<sub>amb</sub></em>)
         </div>
         <div class="eq-note">
+          This is the same <strong>1R1C plant equation from Stage 2</strong> with <em>Q&#775;<sub>draw</sub></em> = 0
+          (after IQR filtering) and both sides divided by <em>C<sub>th</sub></em>.
           Heater-OFF pairs (<em>P<sub>k</sub></em> = 0) pin down the cooling rate
-          <strong><em>b</em> = 1 / (<em>R<sub>th</sub> C<sub>th</sub></em>)</strong>.
+          <strong><em>b</em> = 1 / (<em>R<sub>th</sub> C<sub>th</sub></em>)</strong>, while
           Heater-ON pairs (<em>P<sub>k</sub></em> &approx; 2,000 W) pin down the thermal mass inverse
           <strong><em>a</em> = 1 / <em>C<sub>th</sub></em></strong>.
         </div>
@@ -1327,7 +1321,7 @@
     <section id="stage4" class="stage">
       <div class="stage-head">
         <span class="stage-num">4</span>
-        <h2>Updating the Live Model Safely</h2>
+        <h2>Updating the Live Model</h2>
       </div>
       <p class="stage-intro">
         Before overwriting the active parameters used by the Draw Detector and the 24-hour MPC Scheduler,
@@ -1408,19 +1402,521 @@
           <tbody id="paramsTableBody"></tbody>
         </table>
       </div>
+
+      <div style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border);">
+        <div style="font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 6px;">
+          Real Lab Validation: Measuring Our Physical Kettle's Constants
+        </div>
+        <p style="font-size: 0.84rem; color: var(--muted); margin: 0 0 10px; line-height: 1.55;">
+          To verify this pipeline on real hardware, we filled our benchtop kettle with <strong>1.1 L</strong> of tap
+          water, submerged a waterproof <strong>DS18B20</strong> probe (<em>T<sub>w</sub></em>), measured room air
+          with an <strong>LM35</strong> (avg 23.5 &deg;C), and logged heater power with the <strong>SCT-013</strong>
+          CT clamp (<strong>2,079 W</strong> at 9.04 A) over a 32.1-minute heat-up and natural cool-down cycle
+          (337 samples). Without being told the fill volume, unconstrained OLS inferred <strong>1.01 L</strong>
+          (within 8% of the actual 1.10 L).
+        </p>
+        <div class="pipeline" style="margin-bottom: 0;">
+          <div class="pipe-step">
+            <div class="pipe-label">Measured Heater Power</div>
+            <div class="pipe-val" style="color: var(--orange);">2,079 W</div>
+            <div class="pipe-desc">9.04 A RMS from SCT-013 CT clamp; 0.00 A while OFF.</div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-label">Unconstrained OLS Fit</div>
+            <div class="pipe-val" style="color: var(--blue);">C = 4.21 kJ/K &middot; R = 0.91 K/W</div>
+            <div class="pipe-desc">Inferred ~1.01 L water, &tau; = 63.9 min (1-step RMSE 0.48 &deg;C).</div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-label">1.1 L Settled Cooling Fit</div>
+            <div class="pipe-val" style="color: var(--green);">C = 4.60 kJ/K &middot; R = 1.21 K/W</div>
+            <div class="pipe-desc">&tau; = 92.8 min; 1-step cooling RMSE = 0.053 &deg;C (sensor resolution).</div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <div class="flow-arrow">&darr;</div>
 
-    <!-- STAGE 5 -->
-    <section id="stage5" class="stage">
+    <!-- STAGE 5: RELAY & HYSTERESIS CONTROL -->
+    <section id="stageRelay" class="stage">
       <div class="stage-head">
         <span class="stage-num">5</span>
+        <h2>Connecting the Relay &amp; Hysteresis Control</h2>
+      </div>
+      <p class="stage-intro">
+        Up to now, we only observed the tank while it ran on its own built-in thermostat. To turn the boiler into a
+        controllable thermal battery that can avoid expensive electricity hours, we wire a <strong>230V AC relay</strong>
+        in series with the heating element and drive its coil from an ESP32 GPIO pin. The local computer decides when
+        to heat and sends a single-character command over USB (<code>'H'</code> for ON, <code>'L'</code> for OFF),
+        while the boiler's own mechanical thermostat and a software hard cutoff stay in place as safety limits.
+      </p>
+
+      <div class="flow-anim-card" style="margin-bottom: 14px;">
+        <svg id="stageRelaySvg" viewBox="0 0 1000 250" style="width: 100%; min-width: 720px; height: auto; display: block;" role="img" aria-label="Animated diagram adding the ESP32-controlled AC relay and USB command link">
+          <defs>
+            <marker id="r_arrFwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+            <marker id="r_arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f77b4" />
+            </marker>
+            <marker id="r_arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#e67e22" />
+            </marker>
+            <marker id="r_arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2ca02c" />
+            </marker>
+            <clipPath id="r_tankInnerClip">
+              <rect x="34" y="42" width="90" height="108" rx="12" />
+            </clipPath>
+            <path id="r_pathUsbUp" d="M 412 78 L 490 78" />
+            <path id="r_pathUsbDown" d="M 490 112 L 412 112" />
+            <path id="r_pathDb" d="M 686 94 L 752 94" />
+          </defs>
+
+          <!-- 1. PLANT -->
+          <g>
+            <path d="M 54 38 L 54 18 L 16 18 L 16 26" fill="none" stroke="#64748b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M 8 26 L 24 26 L 20 32 L 12 32 Z" fill="#475569" />
+
+            <g id="r_animShowerDrops" style="display: none;">
+              <circle class="anim-drop-1" cx="12" cy="37" r="2.2" fill="#06b6d4" />
+              <circle class="anim-drop-2" cx="16" cy="37" r="2.2" fill="#0891b2" />
+              <circle class="anim-drop-3" cx="20" cy="37" r="2.2" fill="#22d3ee" />
+              <rect x="62" y="6" width="54" height="19" rx="5" fill="#ecfeff" stroke="#0891b2" stroke-width="1.3" />
+              <text x="89" y="19" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#0e7490">Q&#775;_draw</text>
+            </g>
+
+            <rect x="28" y="36" width="102" height="120" rx="16" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+            <rect x="34" y="42" width="90" height="108" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+
+            <g clip-path="url(#r_tankInnerClip)">
+              <rect id="r_animWaterFill" x="30" y="60" width="98" height="94" fill="#fb923c" fill-opacity="0.56" style="transition: fill 0.25s ease;" />
+              <path id="r_animWaterWave" class="anim-wave" d="M 28 60 Q 45 55 62 60 T 96 60 T 132 60 L 132 70 L 28 70 Z" fill="#fb923c" fill-opacity="0.68" style="transition: fill 0.25s ease;" />
+              <g id="r_animBubbles">
+                <circle class="anim-bubble-1" cx="56" cy="126" r="2.3" fill="#ffffff" />
+                <circle class="anim-bubble-2" cx="78" cy="130" r="2.8" fill="#ffffff" />
+                <circle class="anim-bubble-3" cx="100" cy="126" r="2.1" fill="#ffffff" />
+              </g>
+            </g>
+
+            <path id="r_animHeaterGlow" class="anim-coil-glow" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#f97316" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+            <path id="r_animHeaterCoil" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#ea580c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="transition: stroke 0.2s;" />
+
+            <line x1="112" y1="68" x2="140" y2="68" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="112" cy="68" r="3" fill="#0f172a" />
+            <rect x="138" y="55" width="58" height="24" rx="5" fill="#eff6ff" stroke="#1f77b4" stroke-width="1.2" />
+            <text id="r_animPlantTemp" x="167" y="71" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#1e3a8a">75.0°C</text>
+
+            <rect x="166" y="116" width="56" height="24" rx="5" fill="#fff7ed" stroke="#e67e22" stroke-width="1.2" />
+            <text id="r_animPlantAmp" x="194" y="132" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#9a3412">8.70 A</text>
+
+            <text id="r_animPlantTitle" x="82" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Plant: 1.7 L Kettle</text>
+          </g>
+
+          <!-- Sensor arrows: T_w, T_amb & I -> ESP32 -->
+          <path d="M 196 68 L 252 68" stroke="#1f77b4" stroke-width="2.2" fill="none" marker-end="url(#r_arrBlue)" />
+          <text x="224" y="60" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">T_w</text>
+          <rect x="154" y="86" width="52" height="22" rx="5" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" />
+          <text id="r_animPlantTamb" x="180" y="100.5" text-anchor="middle" font-size="10.2" font-family="monospace" font-weight="700" fill="#334155">21.0°C</text>
+          <path d="M 206 97 L 252 97" stroke="#64748b" stroke-width="2.0" fill="none" marker-end="url(#r_arrFwd)" />
+          <text x="229" y="91" text-anchor="middle" font-size="8.8" font-weight="700" fill="#475569">T_amb</text>
+          <path d="M 222 128 L 252 128" stroke="#e67e22" stroke-width="2.2" fill="none" marker-end="url(#r_arrOrange)" />
+          <text x="236" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="#c2410c">I</text>
+
+          <!-- AC Mains -> Relay -> Heater (with CT clamp ring) -->
+          <g>
+            <circle cx="78" cy="218" r="19" fill="#fef2f2" stroke="#d62728" stroke-width="1.6" />
+            <text x="78" y="216" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#991b1b">230V</text>
+            <text x="78" y="227" text-anchor="middle" font-size="8.5" font-family="monospace" font-weight="700" fill="#991b1b">~ AC</text>
+            <line x1="97" y1="218" x2="178" y2="218" stroke="#dc2626" stroke-width="2.4" />
+            <rect id="r_animRelayBox" x="178" y="196" width="76" height="44" rx="7" fill="#fff7ed" stroke="#e67e22" stroke-width="1.6" />
+            <text x="216" y="209" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9a3412">RELAY</text>
+            <circle cx="196" cy="226" r="3" fill="#0f172a" />
+            <circle cx="236" cy="226" r="3" fill="#0f172a" />
+            <line id="r_animRelayArm" x1="196" y1="226" x2="236" y2="226" stroke="#ea580c" stroke-width="2.8" stroke-linecap="round" />
+            <!-- CT clamp ring (back half behind AC wire) -->
+            <path d="M 194 148 A 5 10 0 0 0 194 168" fill="none" stroke="#9a3412" stroke-width="3.0" />
+            <path id="r_animAcOutWire" d="M 254 218 L 266 218 L 266 158 L 146 158 L 146 128 L 110 128" fill="none" stroke="#475569" stroke-width="2.5" stroke-linejoin="round" />
+            <!-- CT clamp ring (front half wrapping around AC wire) + orange sense wire -->
+            <path d="M 194 148 A 5 10 0 0 1 194 168" fill="none" stroke="#ea580c" stroke-width="3.0" stroke-linecap="round" />
+            <line x1="194" y1="148" x2="194" y2="140" stroke="#e67e22" stroke-width="1.8" />
+            <text x="178" y="170" text-anchor="middle" font-size="8" font-family="monospace" font-weight="700" fill="#9a3412">CT</text>
+            <!-- Control wire from ESP32 down to Relay coil -->
+            <path d="M 284 156 L 284 182 L 216 182 L 216 196" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#r_arrFwd)" />
+            <text x="252" y="177" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#475569">relay u</text>
+          </g>
+
+          <!-- 2. MCU: ESP32 -->
+          <g>
+            <g fill="#f59e0b">
+              <rect x="266" y="34" width="6" height="5" rx="1" /><rect x="278" y="34" width="6" height="5" rx="1" />
+              <rect x="290" y="34" width="6" height="5" rx="1" /><rect x="302" y="34" width="6" height="5" rx="1" />
+              <rect x="314" y="34" width="6" height="5" rx="1" /><rect x="326" y="34" width="6" height="5" rx="1" />
+              <rect x="338" y="34" width="6" height="5" rx="1" /><rect x="350" y="34" width="6" height="5" rx="1" />
+              <rect x="362" y="34" width="6" height="5" rx="1" /><rect x="374" y="34" width="6" height="5" rx="1" />
+              <rect x="266" y="151" width="6" height="5" rx="1" /><rect x="278" y="151" width="6" height="5" rx="1" />
+              <rect x="290" y="151" width="6" height="5" rx="1" /><rect x="302" y="151" width="6" height="5" rx="1" />
+              <rect x="314" y="151" width="6" height="5" rx="1" /><rect x="326" y="151" width="6" height="5" rx="1" />
+              <rect x="338" y="151" width="6" height="5" rx="1" /><rect x="350" y="151" width="6" height="5" rx="1" />
+              <rect x="362" y="151" width="6" height="5" rx="1" /><rect x="374" y="151" width="6" height="5" rx="1" />
+            </g>
+            <rect x="254" y="39" width="150" height="112" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+            <rect x="287" y="59" width="84" height="72" rx="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.4" />
+            <text x="329" y="92" text-anchor="middle" font-size="14" font-family="monospace" font-weight="700" fill="#1e293b">ESP32</text>
+            <text x="329" y="109" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#475569">WROOM</text>
+            <circle id="r_animEspLed" class="anim-led" cx="386" cy="54" r="4.5" fill="#22c55e" />
+            <text x="386" y="67" text-anchor="middle" font-size="7.5" font-family="monospace" fill="#94a3b8">TX</text>
+            <rect x="396" y="82" width="16" height="26" rx="2" fill="#94a3b8" stroke="#64748b" stroke-width="1" />
+            <text x="329" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">MCU</text>
+          </g>
+
+          <!-- Bi-directional USB Link: telemetry up + relay command down -->
+          <path d="M 412 78 L 490 78" stroke="#93c5fd" stroke-width="2.2" fill="none" marker-end="url(#r_arrBlue)" />
+          <text x="451" y="66" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e40af">USB: T;I;u</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#r_pathUsbUp" /></animateMotion>
+            <rect x="-11" y="-6" width="22" height="12" rx="4" fill="#1f77b4" />
+            <text x="0" y="3" text-anchor="middle" font-size="7.5" font-family="monospace" font-weight="700" fill="#ffffff">5s</text>
+          </g>
+
+          <path id="r_animCmdLine" d="M 490 112 L 412 112" stroke="#e67e22" stroke-width="2" stroke-dasharray="4 3" fill="none" marker-end="url(#r_arrOrange)" />
+          <text id="r_animCmdLabel" x="451" y="131" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#c2410c">u = 1 ('H')</text>
+
+          <!-- 3. LOCAL COMPUTER (MINIMAL ICON) -->
+          <g>
+            <rect x="502" y="24" width="172" height="106" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2" />
+            <rect x="509" y="31" width="158" height="92" rx="4" fill="#1e293b" />
+            <rect x="490" y="132" width="196" height="13" rx="5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.2" />
+            <rect x="568" y="132" width="40" height="4" rx="2" fill="#94a3b8" />
+            <text x="588" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Local Computer</text>
+          </g>
+
+          <!-- Write Stream -> SQLite -->
+          <path d="M 686 94 L 752 94" stroke="#86efac" stroke-width="2.2" fill="none" marker-end="url(#r_arrGreen)" />
+          <text x="719" y="83" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="#166534">COMMIT</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#r_pathDb" /></animateMotion>
+            <rect x="-5" y="-5" width="10" height="10" rx="2.5" fill="#2ca02c" />
+          </g>
+
+          <!-- 4. SQLITE DATABASE -->
+          <g>
+            <rect x="754" y="24" width="230" height="126" rx="12" fill="#f0fdf4" stroke="#2ca02c" stroke-width="1.6" />
+            <g transform="translate(766, 32)">
+              <rect x="0" y="0" width="26" height="32" rx="3.5" fill="#e2e8f0" stroke="#475569" stroke-width="1.4" />
+              <circle cx="3" cy="3" r="0.9" fill="#64748b" /><circle cx="23" cy="3" r="0.9" fill="#64748b" />
+              <circle cx="3" cy="29" r="0.9" fill="#64748b" /><circle cx="23" cy="29" r="0.9" fill="#64748b" />
+              <circle cx="13" cy="13" r="8.2" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <circle cx="13" cy="13" r="2.6" fill="#94a3b8" stroke="#475569" stroke-width="0.9" />
+              <path d="M 5.5 25 L 11 16.5" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="5.5" cy="25" r="1.8" fill="#475569" />
+              <circle cx="20.5" cy="25.5" r="1.8" fill="#22c55e" class="anim-led" />
+            </g>
+            <text x="801" y="46" font-size="11.5" font-weight="700" fill="#14532d">SQLite: history.db</text>
+            <text x="801" y="60" font-size="9.2" fill="#166534">Local Disk Storage (HDD)</text>
+            <rect x="768" y="74" width="202" height="27" rx="6" fill="#ffffff" stroke="#22c55e" stroke-width="1.4" />
+            <circle cx="780" cy="87.5" r="3.5" fill="#22c55e" class="anim-led" />
+            <text x="790" y="91.5" font-size="10.2" font-family="monospace" font-weight="700" fill="#0f172a">1. telemetry (5s + CSV)</text>
+            <rect x="768" y="108" width="202" height="27" rx="6" fill="#ffffff" stroke="#bbf7d0" stroke-width="1.2" />
+            <text x="780" y="125.5" font-size="10.2" font-family="monospace" fill="#0f172a">3. thermal_params (hourly)</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="pipeline" style="margin-bottom: 14px;">
+        <div class="pipe-step">
+          <div class="pipe-label">1. Too Cold &rarr; Turn ON ('H')</div>
+          <div class="pipe-val" style="color: var(--orange);"><em>T<sub>water</sub></em> &le; <em>T<sub>low</sub></em></div>
+          <div class="pipe-desc">
+            When water cools to the lower bound (<em>T<sub>target</sub> &minus; &Delta;T<sub>hyst</sub></em>), we close the relay to reheat.
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">2. Warm Enough &rarr; Turn OFF ('L')</div>
+          <div class="pipe-val" style="color: var(--blue);"><em>T<sub>water</sub></em> &ge; <em>T<sub>high</sub></em></div>
+          <div class="pipe-desc">
+            Once water reaches the upper bound (<em>T<sub>target</sub> + &Delta;T<sub>hyst</sub></em>) or the hard safety ceiling, we cut power.
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">3. Inside Deadband &rarr; Hold</div>
+          <div class="pipe-val" style="color: var(--text);"><em>T<sub>low</sub></em> &lt; <em>T</em> &lt; <em>T<sub>high</sub></em></div>
+          <div class="pipe-desc">
+            Keep the current relay state. Without this gap, tiny sensor noise would chatter the relay ON and OFF every 5 seconds and wear out its contacts.
+          </div>
+        </div>
+      </div>
+
+      <canvas id="cvHysteresis" height="195"></canvas>
+      <div class="legend">
+        <span class="legend-item"><span class="sw-line" style="background: var(--blue);"></span>Measured <em>T(t)</em></span>
+        <span class="legend-item"><span class="sw-line" style="background: var(--orange); border-top: 2px dashed var(--orange); height: 0;"></span>Lower bound <em>T<sub>low</sub></em> (Turn ON)</span>
+        <span class="legend-item"><span class="sw-line" style="background: #2563eb; border-top: 2px dashed #2563eb; height: 0;"></span>Upper bound <em>T<sub>high</sub></em> (Turn OFF)</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(230, 126, 34, 0.20); border: 1px solid var(--orange);"></span>Relay ON (<code>'H'</code>)</span>
+      </div>
+      <div id="hystInspector" class="pair-bar" style="margin-top: 10px;"></div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 6: PRICE-ADAPTIVE HYSTERESIS BAND (ITERATION 1) -->
+    <section id="stagePriceBand" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">6</span>
+        <h2>Price-Adaptive Hysteresis Band (Shifting Setpoints With Electricity Prices)</h2>
+      </div>
+      <p class="stage-intro">
+        Once the ESP32 controls the relay, we can start saving money immediately without any machine learning yet.
+        Once per day, the computer downloads Spain's 24-hour PVPC electricity prices from Red El&eacute;ctrica (REE)
+        and calculates the daily <strong>25th percentile (<em>P</em><sub>25</sub>)</strong> and
+        <strong>75th percentile (<em>P</em><sub>75</sub>)</strong>. Every hour, it classifies the current price as
+        <strong>CHEAP</strong>, <strong>NORMAL</strong>, or <strong>PEAK</strong> and shifts the
+        <strong>&plusmn;2 &deg;C</strong> hysteresis band up to pre-charge the tank during cheap hours, or down to
+        coast on stored heat during expensive hours.
+      </p>
+
+      <div class="flow-anim-card" style="margin-bottom: 14px;">
+        <svg id="stagePriceSvg" viewBox="0 0 1000 250" style="width: 100%; min-width: 720px; height: auto; display: block;" role="img" aria-label="Animated diagram adding the daily REE PVPC electricity price API feed into the local computer">
+          <defs>
+            <marker id="p_arrFwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+            <marker id="p_arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f77b4" />
+            </marker>
+            <marker id="p_arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#e67e22" />
+            </marker>
+            <marker id="p_arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2ca02c" />
+            </marker>
+            <clipPath id="p_tankInnerClip">
+              <rect x="34" y="42" width="90" height="108" rx="12" />
+            </clipPath>
+            <path id="p_pathUsbUp" d="M 412 78 L 490 78" />
+            <path id="p_pathUsbDown" d="M 490 112 L 412 112" />
+            <path id="p_pathRee" d="M 588 188 L 588 150" />
+            <path id="p_pathDb" d="M 686 94 L 752 94" />
+          </defs>
+
+          <!-- 1. PLANT -->
+          <g>
+            <path d="M 54 38 L 54 18 L 16 18 L 16 26" fill="none" stroke="#64748b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M 8 26 L 24 26 L 20 32 L 12 32 Z" fill="#475569" />
+
+            <g id="p_animShowerDrops" style="display: none;">
+              <circle class="anim-drop-1" cx="12" cy="37" r="2.2" fill="#06b6d4" />
+              <circle class="anim-drop-2" cx="16" cy="37" r="2.2" fill="#0891b2" />
+              <circle class="anim-drop-3" cx="20" cy="37" r="2.2" fill="#22d3ee" />
+              <rect x="62" y="6" width="54" height="19" rx="5" fill="#ecfeff" stroke="#0891b2" stroke-width="1.3" />
+              <text x="89" y="19" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#0e7490">Q&#775;_draw</text>
+            </g>
+
+            <rect x="28" y="36" width="102" height="120" rx="16" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+            <rect x="34" y="42" width="90" height="108" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+
+            <g clip-path="url(#p_tankInnerClip)">
+              <rect id="p_animWaterFill" x="30" y="60" width="98" height="94" fill="#fb923c" fill-opacity="0.56" style="transition: fill 0.25s ease;" />
+              <path id="p_animWaterWave" class="anim-wave" d="M 28 60 Q 45 55 62 60 T 96 60 T 132 60 L 132 70 L 28 70 Z" fill="#fb923c" fill-opacity="0.68" style="transition: fill 0.25s ease;" />
+              <g id="p_animBubbles">
+                <circle class="anim-bubble-1" cx="56" cy="126" r="2.3" fill="#ffffff" />
+                <circle class="anim-bubble-2" cx="78" cy="130" r="2.8" fill="#ffffff" />
+                <circle class="anim-bubble-3" cx="100" cy="126" r="2.1" fill="#ffffff" />
+              </g>
+            </g>
+
+            <path id="p_animHeaterGlow" class="anim-coil-glow" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#f97316" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+            <path id="p_animHeaterCoil" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#ea580c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="transition: stroke 0.2s;" />
+
+            <line x1="112" y1="68" x2="140" y2="68" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="112" cy="68" r="3" fill="#0f172a" />
+            <rect x="138" y="55" width="58" height="24" rx="5" fill="#eff6ff" stroke="#1f77b4" stroke-width="1.2" />
+            <text id="p_animPlantTemp" x="167" y="71" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#1e3a8a">75.0°C</text>
+
+            <rect x="166" y="116" width="56" height="24" rx="5" fill="#fff7ed" stroke="#e67e22" stroke-width="1.2" />
+            <text id="p_animPlantAmp" x="194" y="132" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#9a3412">8.70 A</text>
+
+            <text id="p_animPlantTitle" x="82" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Plant: 1.7 L Kettle</text>
+          </g>
+
+          <!-- Sensor arrows: T_w, T_amb & I -> ESP32 -->
+          <path d="M 196 68 L 252 68" stroke="#1f77b4" stroke-width="2.2" fill="none" marker-end="url(#p_arrBlue)" />
+          <text x="224" y="60" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">T_w</text>
+          <rect x="154" y="86" width="52" height="22" rx="5" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" />
+          <text id="p_animPlantTamb" x="180" y="100.5" text-anchor="middle" font-size="10.2" font-family="monospace" font-weight="700" fill="#334155">21.0°C</text>
+          <path d="M 206 97 L 252 97" stroke="#64748b" stroke-width="2.0" fill="none" marker-end="url(#p_arrFwd)" />
+          <text x="229" y="91" text-anchor="middle" font-size="8.8" font-weight="700" fill="#475569">T_amb</text>
+          <path d="M 222 128 L 252 128" stroke="#e67e22" stroke-width="2.2" fill="none" marker-end="url(#p_arrOrange)" />
+          <text x="236" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="#c2410c">I</text>
+
+          <!-- AC Mains -> Relay -> Heater (with CT clamp ring) -->
+          <g>
+            <circle cx="78" cy="218" r="19" fill="#fef2f2" stroke="#d62728" stroke-width="1.6" />
+            <text x="78" y="216" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#991b1b">230V</text>
+            <text x="78" y="227" text-anchor="middle" font-size="8.5" font-family="monospace" font-weight="700" fill="#991b1b">~ AC</text>
+            <line x1="97" y1="218" x2="178" y2="218" stroke="#dc2626" stroke-width="2.4" />
+            <rect id="p_animRelayBox" x="178" y="196" width="76" height="44" rx="7" fill="#fff7ed" stroke="#e67e22" stroke-width="1.6" />
+            <text x="216" y="209" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9a3412">RELAY</text>
+            <circle cx="196" cy="226" r="3" fill="#0f172a" />
+            <circle cx="236" cy="226" r="3" fill="#0f172a" />
+            <line id="p_animRelayArm" x1="196" y1="226" x2="236" y2="226" stroke="#ea580c" stroke-width="2.8" stroke-linecap="round" />
+            <path d="M 194 148 A 5 10 0 0 0 194 168" fill="none" stroke="#9a3412" stroke-width="3.0" />
+            <path id="p_animAcOutWire" d="M 254 218 L 266 218 L 266 158 L 146 158 L 146 128 L 110 128" fill="none" stroke="#475569" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M 194 148 A 5 10 0 0 1 194 168" fill="none" stroke="#ea580c" stroke-width="3.0" stroke-linecap="round" />
+            <line x1="194" y1="148" x2="194" y2="140" stroke="#e67e22" stroke-width="1.8" />
+            <text x="178" y="170" text-anchor="middle" font-size="8" font-family="monospace" font-weight="700" fill="#9a3412">CT</text>
+            <path d="M 284 156 L 284 182 L 216 182 L 216 196" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#p_arrFwd)" />
+            <text x="252" y="177" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#475569">relay u</text>
+          </g>
+
+          <!-- 2. MCU: ESP32 -->
+          <g>
+            <g fill="#f59e0b">
+              <rect x="266" y="34" width="6" height="5" rx="1" /><rect x="278" y="34" width="6" height="5" rx="1" />
+              <rect x="290" y="34" width="6" height="5" rx="1" /><rect x="302" y="34" width="6" height="5" rx="1" />
+              <rect x="314" y="34" width="6" height="5" rx="1" /><rect x="326" y="34" width="6" height="5" rx="1" />
+              <rect x="338" y="34" width="6" height="5" rx="1" /><rect x="350" y="34" width="6" height="5" rx="1" />
+              <rect x="362" y="34" width="6" height="5" rx="1" /><rect x="374" y="34" width="6" height="5" rx="1" />
+              <rect x="266" y="151" width="6" height="5" rx="1" /><rect x="278" y="151" width="6" height="5" rx="1" />
+              <rect x="290" y="151" width="6" height="5" rx="1" /><rect x="302" y="151" width="6" height="5" rx="1" />
+              <rect x="314" y="151" width="6" height="5" rx="1" /><rect x="326" y="151" width="6" height="5" rx="1" />
+              <rect x="338" y="151" width="6" height="5" rx="1" /><rect x="350" y="151" width="6" height="5" rx="1" />
+              <rect x="362" y="151" width="6" height="5" rx="1" /><rect x="374" y="151" width="6" height="5" rx="1" />
+            </g>
+            <rect x="254" y="39" width="150" height="112" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+            <rect x="287" y="59" width="84" height="72" rx="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.4" />
+            <text x="329" y="92" text-anchor="middle" font-size="14" font-family="monospace" font-weight="700" fill="#1e293b">ESP32</text>
+            <text x="329" y="109" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#475569">WROOM</text>
+            <circle id="p_animEspLed" class="anim-led" cx="386" cy="54" r="4.5" fill="#22c55e" />
+            <text x="386" y="67" text-anchor="middle" font-size="7.5" font-family="monospace" fill="#94a3b8">TX</text>
+            <rect x="396" y="82" width="16" height="26" rx="2" fill="#94a3b8" stroke="#64748b" stroke-width="1" />
+            <text x="329" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">MCU</text>
+          </g>
+
+          <!-- Bi-directional USB Link -->
+          <path d="M 412 78 L 490 78" stroke="#93c5fd" stroke-width="2.2" fill="none" marker-end="url(#p_arrBlue)" />
+          <text x="451" y="66" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e40af">USB: T;I;u</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#p_pathUsbUp" /></animateMotion>
+            <rect x="-11" y="-6" width="22" height="12" rx="4" fill="#1f77b4" />
+            <text x="0" y="3" text-anchor="middle" font-size="7.5" font-family="monospace" font-weight="700" fill="#ffffff">5s</text>
+          </g>
+
+          <path id="p_animCmdLine" d="M 490 112 L 412 112" stroke="#e67e22" stroke-width="2" stroke-dasharray="4 3" fill="none" marker-end="url(#p_arrOrange)" />
+          <text id="p_animCmdLabel" x="451" y="131" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#c2410c">u = 1 ('H')</text>
+
+          <!-- 3. LOCAL COMPUTER (PRICE-ADAPTIVE CONTROLLER) -->
+          <g>
+            <rect x="502" y="24" width="172" height="106" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2" />
+            <rect x="509" y="31" width="158" height="92" rx="4" fill="#1e293b" />
+            <rect x="490" y="132" width="196" height="13" rx="5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.2" />
+            <rect x="568" y="132" width="40" height="4" rx="2" fill="#94a3b8" />
+
+            <rect x="509" y="31" width="158" height="18" rx="3" fill="#0f172a" />
+            <text x="516" y="43" font-size="8.5" font-weight="700" fill="#e2e8f0">Price-Adaptive Ctrl</text>
+            <text id="p_animPcPower" x="517" y="64" font-size="9.6" font-family="monospace" fill="#cbd5e1">P = 230×8.70 = 2001W</text>
+            <text id="p_animPcCost" x="517" y="81" font-size="9.6" font-family="monospace" fill="#fdba74">cost = €0.0004 / 5s</text>
+            <rect id="p_animPcBadge" x="517" y="92" width="142" height="22" rx="4" fill="#14532d" />
+            <text id="p_animPcStatus" x="588" y="106.5" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#86efac">HEAT (u = 1)</text>
+            <text x="588" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Local Computer</text>
+          </g>
+
+          <!-- 4. REE MARKET API (1x/day PVPC) -->
+          <g>
+            <path d="M 588 188 L 588 150" stroke="#fdba74" stroke-width="2" fill="none" marker-end="url(#p_arrOrange)" />
+            <circle r="3.6" fill="#e67e22">
+              <animateMotion dur="7.5s" repeatCount="indefinite"><mpath href="#p_pathRee" /></animateMotion>
+            </circle>
+            <rect x="494" y="188" width="188" height="48" rx="10" fill="#fff7ed" stroke="#e67e22" stroke-width="1.5" />
+            <path d="M 516 216 a 6 6 0 0 1 1 -11 a 8 8 0 0 1 15 -2 a 6 6 0 0 1 2 13 z" fill="#fdba74" stroke="#e67e22" stroke-width="1.2" />
+            <text x="544" y="207" font-size="10.5" font-weight="700" fill="#9a3412">REE PVPC API (1x/day)</text>
+            <text id="p_animReePrice" x="544" y="224" font-size="10.8" font-family="monospace" font-weight="700" fill="#c2410c">price = €0.17 / kWh</text>
+          </g>
+
+          <!-- Write Stream -> SQLite -->
+          <path d="M 686 94 L 752 94" stroke="#86efac" stroke-width="2.2" fill="none" marker-end="url(#p_arrGreen)" />
+          <text x="719" y="83" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="#166534">COMMIT</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#p_pathDb" /></animateMotion>
+            <rect x="-5" y="-5" width="10" height="10" rx="2.5" fill="#2ca02c" />
+          </g>
+
+          <!-- 5. SQLITE DATABASE -->
+          <g>
+            <rect x="754" y="24" width="230" height="126" rx="12" fill="#f0fdf4" stroke="#2ca02c" stroke-width="1.6" />
+            <g transform="translate(766, 32)">
+              <rect x="0" y="0" width="26" height="32" rx="3.5" fill="#e2e8f0" stroke="#475569" stroke-width="1.4" />
+              <circle cx="3" cy="3" r="0.9" fill="#64748b" /><circle cx="23" cy="3" r="0.9" fill="#64748b" />
+              <circle cx="3" cy="29" r="0.9" fill="#64748b" /><circle cx="23" cy="29" r="0.9" fill="#64748b" />
+              <circle cx="13" cy="13" r="8.2" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <circle cx="13" cy="13" r="2.6" fill="#94a3b8" stroke="#475569" stroke-width="0.9" />
+              <path d="M 5.5 25 L 11 16.5" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="5.5" cy="25" r="1.8" fill="#475569" />
+              <circle cx="20.5" cy="25.5" r="1.8" fill="#22c55e" class="anim-led" />
+            </g>
+            <text x="801" y="46" font-size="11.5" font-weight="700" fill="#14532d">SQLite: history.db</text>
+            <text x="801" y="60" font-size="9.2" fill="#166534">Local Disk Storage (HDD)</text>
+            <rect x="768" y="74" width="202" height="27" rx="6" fill="#ffffff" stroke="#22c55e" stroke-width="1.4" />
+            <circle cx="780" cy="87.5" r="3.5" fill="#22c55e" class="anim-led" />
+            <text x="790" y="91.5" font-size="10.2" font-family="monospace" font-weight="700" fill="#0f172a">1. telemetry (5s + CSV)</text>
+            <rect x="768" y="108" width="202" height="27" rx="6" fill="#ffffff" stroke="#bbf7d0" stroke-width="1.2" />
+            <text x="780" y="125.5" font-size="10.2" font-family="monospace" fill="#0f172a">3. thermal_params (hourly)</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="pipeline" style="margin-bottom: 14px;">
+        <div class="pipe-step">
+          <div class="pipe-label">CHEAP (price &le; P<sub>25</sub>)</div>
+          <div id="pbCheapVal" class="pipe-val" style="color: #15803d;">90 &plusmn; 2 &deg;C</div>
+          <div class="pipe-desc">Pre-charge the tank to its high band while electricity is cheapest.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">NORMAL (P<sub>25</sub> &lt; price &lt; P<sub>75</sub>)</div>
+          <div id="pbNormVal" class="pipe-val" style="color: var(--blue);">75 &plusmn; 2 &deg;C</div>
+          <div class="pipe-desc">Hold the standard comfort band during mid-priced hours.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label">PEAK (price &ge; P<sub>75</sub>)</div>
+          <div id="pbPeakVal" class="pipe-val" style="color: var(--red);">60 &plusmn; 2 &deg;C</div>
+          <div class="pipe-desc">Drop the floor so the heater stays OFF and coasts through peak tariffs.</div>
+        </div>
+      </div>
+
+      <div class="stage6-bar" style="margin-bottom: 10px;">
+        <div class="stage6-group">
+          <select id="selPbTariff" class="routine-select" aria-label="Tariff profile for price-adaptive hysteresis">
+            <option value="solar">Tariff: Spanish PVPC (Midday Solar Valley)</option>
+            <option value="wind">Tariff: Windy Overnight Valley</option>
+            <option value="flat">Tariff: Flat Price (0.18 €/kWh)</option>
+          </select>
+        </div>
+        <div style="font-size: 0.8rem; color: var(--muted);">
+          Click or drag any hour on the chart to inspect how the hysteresis band shifts.
+        </div>
+      </div>
+
+      <canvas id="cvPriceBand" height="235"></canvas>
+      <div class="legend">
+        <span class="legend-item"><span class="sw-box" style="background: rgba(34, 197, 94, 0.22); border: 1px solid #16a34a;"></span>CHEAP band (&le; P<sub>25</sub>)</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(31, 119, 180, 0.18); border: 1px solid var(--blue);"></span>NORMAL band</span>
+        <span class="legend-item"><span class="sw-box" style="background: rgba(214, 39, 40, 0.18); border: 1px solid var(--red);"></span>PEAK band (&ge; P<sub>75</sub>)</span>
+        <span class="legend-item"><span class="sw-line" style="background: #0f172a;"></span>Hourly price (&euro;/kWh)</span>
+      </div>
+      <div id="priceBandInspector" class="pair-bar" style="margin-top: 10px;"></div>
+    </section>
+
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- STAGE 7 -->
+    <section id="stage5" class="stage">
+      <div class="stage-head">
+        <span class="stage-num">7</span>
         <h2>Sensorless Draw Detection (Using the Calibrated Model Live)</h2>
       </div>
       <p class="stage-intro">
-        Once we know <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em>, we do not need a plumbing flow meter to tell
-        when someone opens the hot-water tap. On every incoming 5-second frame, we lightly smooth the measured temperature
+        Once we know <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em>, we can make a live prediction of when someone opens the hot-water tap. On every incoming 5-second frame, we lightly smooth the measured temperature
         (EMA with &alpha; = 0.35), compute the observed slope, and subtract the slope our calibrated 1R1C model expects
         for the active relay state.
       </p>
@@ -1437,8 +1933,10 @@
           &minus; (<em>T<sub>k</sub> &minus; T<sub>amb</sub></em>) / (<em>R<sub>th</sub> C<sub>th</sub></em>)
         </div>
         <div class="eq-note">
-          Normal heating and normal standby cooling both stay near <strong><em>r<sub>k</sub></em> &approx; 0</strong>.
-          An open tap drops <em>r<sub>k</sub></em> sharply below the negative threshold, so we integrate
+          Here (<em>dT/dt</em>)<sub>expected</sub> comes directly from our <strong>Stage 2 1R1C equation</strong>
+          using the tuned <em>C<sub>th</sub></em> and <em>R<sub>th</sub></em> (assuming <em>Q&#775;<sub>draw</sub></em> = 0).
+          Normal heating and standby cooling stay near <strong><em>r<sub>k</sub></em> &approx; 0</strong>, while an
+          open tap drops <em>r<sub>k</sub></em> sharply below the negative threshold so we integrate
           <strong>&Delta;<em>T<sub>draw</sub></em> = &Sigma;(&minus;<em>r<sub>k</sub></em>)&Delta;<em>t<sub>k</sub></em></strong>
           and log <strong><em>Q<sub>draw</sub></em> = <em>C<sub>th</sub></em> &middot; &Delta;<em>T<sub>draw</sub></em></strong>
           into the <span class="code-tag">water_draws</span> table.
@@ -1476,14 +1974,34 @@
           <div class="draw-sub">Logged to <code>water_draws</code></div>
         </div>
       </div>
+
+      <!-- Database Table 2: water_draws (introduced here once draw detection runs) -->
+      <div class="table-wrap" style="margin-top: 14px;">
+        <div class="table-caption">
+          <span>Table 2: <code>water_draws</code> (saved to <code>history.db</code> when each shower ends)</span>
+          <span class="mono">per shower event</span>
+        </div>
+        <table class="data-table" style="font-size: 0.78rem;">
+          <thead>
+            <tr>
+              <th>timestamp</th>
+              <th>duration_s</th>
+              <th>delta_t_c</th>
+              <th>est_energy</th>
+              <th>est_liters</th>
+            </tr>
+          </thead>
+          <tbody id="drawsTableBody"></tbody>
+        </table>
+      </div>
     </section>
 
     <div class="flow-arrow">&darr;</div>
 
-    <!-- STAGE 6 -->
+    <!-- STAGE 8 -->
     <section id="stage6" class="stage">
       <div class="stage-head">
-        <span class="stage-num">6</span>
+        <span class="stage-num">8</span>
         <h2>Behavioral Demand Forecasting (Learning Your Shower Routine)</h2>
       </div>
       <p class="stage-intro">
@@ -1587,26 +2105,26 @@
 
     <div class="flow-arrow">&darr;</div>
 
-    <!-- STAGE 7 -->
+    <!-- STAGE 9 -->
     <section id="stage7" class="stage">
       <div class="stage-head">
-        <span class="stage-num">7</span>
+        <span class="stage-num">9</span>
         <h2>24-Hour Predictive Optimization (Bellman Dynamic Programming)</h2>
       </div>
       <p class="stage-intro">
         Every hour, our scheduler combines the calibrated 1R1C tank parameters from Stage 4, the 24-hour shower
-        demand forecast from Stage 6, and Spain's hourly PVPC electricity price curve from Red El&eacute;ctrica (REE).
+        demand forecast from Stage 8, and Spain's hourly PVPC electricity price curve from Red El&eacute;ctrica (REE).
         Because tank temperature is a single state variable discretized on a 1 &deg;C grid, backward Bellman Dynamic
         Programming finds the exact global minimum cost schedule in milliseconds, then sends the active target
-        temperature back to the ESP32 relay loop (<code>'H'</code> or <code>'L'</code>).
+        temperature into the Stage 5 relay hysteresis loop (<code>'H'</code> or <code>'L'</code>).
       </p>
 
       <div class="eq-banner">
         <div class="eq-main">
           <em>V<sub>t</sub></em>(<em>T</em>) = min<sub><em>u<sub>t</sub></em> &isin; {0, 0.25, 0.5, 0.75, 1}</sub>
-          &Bigl\{\, <em>c<sub>grid</sub></em>(<em>t</em>)&middot;<em>E<sub>step</sub></em>&middot;<em>u<sub>t</sub></em>
+          <span style="font-size: 1.15em;">{</span> <em>c<sub>grid</sub></em>(<em>t</em>)&middot;<em>E<sub>step</sub></em>&middot;<em>u<sub>t</sub></em>
           + &lambda;&middot;<em>p<sub>demand</sub></em>(<em>t</em>)&middot;max(0, <em>T<sub>comfort</sub></em> &minus; <em>T&#772;<sub>t</sub></em>)<sup>2</sup>
-          + &phi;<sub>bounds</sub> + <em>V<sub>t+1</sub></em>(<em>T<sub>t+1</sub></em>) \,\Bigr\}
+          + &phi;<sub>bounds</sub> + <em>V<sub>t+1</sub></em>(<em>T<sub>t+1</sub></em>) <span style="font-size: 1.15em;">}</span>
         </div>
         <div class="eq-note">
           Balances cheaper earlier tariffs against standby heat loss automatically: pre-heats during solar or wind
@@ -1676,6 +2194,222 @@
       <div id="mpcPhysicsNote" class="status-banner" style="margin-top: 14px;"></div>
     </section>
 
+    <div class="flow-arrow">&darr;</div>
+
+    <!-- COMPLETE WORKING CLOSED-LOOP SYSTEM -->
+    <section id="stageFull" class="stage">
+      <div class="stage-head">
+        <span class="stage-num" style="background: var(--green);">&#10003;</span>
+        <h2>Complete Closed-Loop System (All Modules Together)</h2>
+      </div>
+      <p class="stage-intro">
+        Putting every piece together, the local computer continuously logs 5 s telemetry from the ESP32, fetches
+        Spain's 24-hour PVPC electricity prices once per day from Red El&eacute;ctrica (REE), updates the 1R1C
+        thermal twin and habit forecaster in the background, and runs the Bellman DP scheduler to compute the live
+        power, step cost, and relay command sent back to the tank.
+      </p>
+
+      <div class="flow-anim-card">
+        <svg id="stageFinalSvg" viewBox="0 0 1000 250" style="width: 100%; min-width: 720px; height: auto; display: block;" role="img" aria-label="Complete animated closed-loop diagram of boiler plant, ESP32 MCU, REE API, local computer, and SQLite storage">
+          <defs>
+            <marker id="f_arrFwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+            <marker id="f_arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f77b4" />
+            </marker>
+            <marker id="f_arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#e67e22" />
+            </marker>
+            <marker id="f_arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2ca02c" />
+            </marker>
+
+            <clipPath id="f_tankInnerClip">
+              <rect x="34" y="42" width="90" height="108" rx="12" />
+            </clipPath>
+
+            <path id="f_pathSensor" d="M 196 68 L 252 68" />
+            <path id="f_pathUsbUp" d="M 412 78 L 490 78" />
+            <path id="f_pathUsbDown" d="M 490 112 L 412 112" />
+            <path id="f_pathRee" d="M 588 188 L 588 150" />
+            <path id="f_pathDb" d="M 686 94 L 752 94" />
+          </defs>
+
+          <!-- 1. PLANT -->
+          <g>
+            <path d="M 54 38 L 54 18 L 16 18 L 16 26" fill="none" stroke="#64748b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M 8 26 L 24 26 L 20 32 L 12 32 Z" fill="#475569" />
+
+            <g id="f_animShowerDrops" style="display: none;">
+              <circle class="anim-drop-1" cx="12" cy="37" r="2.2" fill="#06b6d4" />
+              <circle class="anim-drop-2" cx="16" cy="37" r="2.2" fill="#0891b2" />
+              <circle class="anim-drop-3" cx="20" cy="37" r="2.2" fill="#22d3ee" />
+              <rect x="62" y="6" width="54" height="19" rx="5" fill="#ecfeff" stroke="#0891b2" stroke-width="1.3" />
+              <text x="89" y="19" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#0e7490">Q&#775;_draw</text>
+            </g>
+
+            <rect x="28" y="36" width="102" height="120" rx="16" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+            <rect x="34" y="42" width="90" height="108" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+
+            <g clip-path="url(#f_tankInnerClip)">
+              <rect id="f_animWaterFill" x="30" y="60" width="98" height="94" fill="#fb923c" fill-opacity="0.56" style="transition: fill 0.25s ease;" />
+              <path id="f_animWaterWave" class="anim-wave" d="M 28 60 Q 45 55 62 60 T 96 60 T 132 60 L 132 70 L 28 70 Z" fill="#fb923c" fill-opacity="0.68" style="transition: fill 0.25s ease;" />
+              <g id="f_animBubbles">
+                <circle class="anim-bubble-1" cx="56" cy="126" r="2.3" fill="#ffffff" />
+                <circle class="anim-bubble-2" cx="78" cy="130" r="2.8" fill="#ffffff" />
+                <circle class="anim-bubble-3" cx="100" cy="126" r="2.1" fill="#ffffff" />
+              </g>
+            </g>
+
+            <path id="f_animHeaterGlow" class="anim-coil-glow" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#f97316" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+            <path id="f_animHeaterCoil" d="M 46 134 L 54 120 L 62 138 L 70 120 L 78 138 L 86 120 L 94 138 L 102 120 L 110 134" fill="none" stroke="#ea580c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="transition: stroke 0.2s;" />
+
+            <line x1="112" y1="68" x2="140" y2="68" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="112" cy="68" r="3" fill="#0f172a" />
+            <rect x="138" y="55" width="58" height="24" rx="5" fill="#eff6ff" stroke="#1f77b4" stroke-width="1.2" />
+            <text id="f_animPlantTemp" x="167" y="71" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#1e3a8a">75.0°C</text>
+
+            <rect x="166" y="116" width="56" height="24" rx="5" fill="#fff7ed" stroke="#e67e22" stroke-width="1.2" />
+            <text id="f_animPlantAmp" x="194" y="132" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#9a3412">8.70 A</text>
+
+            <text id="f_animPlantTitle" x="82" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Plant: 1.7 L Kettle</text>
+          </g>
+
+          <path d="M 196 68 L 252 68" stroke="#1f77b4" stroke-width="2.2" fill="none" marker-end="url(#f_arrBlue)" />
+          <text x="224" y="60" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">T_w</text>
+          <rect x="154" y="86" width="52" height="22" rx="5" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" />
+          <text id="f_animPlantTamb" x="180" y="100.5" text-anchor="middle" font-size="10.2" font-family="monospace" font-weight="700" fill="#334155">21.0°C</text>
+          <path d="M 206 97 L 252 97" stroke="#64748b" stroke-width="2.0" fill="none" marker-end="url(#f_arrFwd)" />
+          <text x="229" y="91" text-anchor="middle" font-size="8.8" font-weight="700" fill="#475569">T_amb</text>
+          <path d="M 222 128 L 252 128" stroke="#e67e22" stroke-width="2.2" fill="none" marker-end="url(#f_arrOrange)" />
+          <text x="236" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="#c2410c">I</text>
+
+          <!-- AC Mains -> Relay -> Heater -->
+          <g>
+            <circle cx="78" cy="218" r="19" fill="#fef2f2" stroke="#d62728" stroke-width="1.6" />
+            <text x="78" y="216" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#991b1b">230V</text>
+            <text x="78" y="227" text-anchor="middle" font-size="8.5" font-family="monospace" font-weight="700" fill="#991b1b">~ AC</text>
+            <line x1="97" y1="218" x2="178" y2="218" stroke="#dc2626" stroke-width="2.4" />
+            <rect id="f_animRelayBox" x="178" y="196" width="76" height="44" rx="7" fill="#fff7ed" stroke="#e67e22" stroke-width="1.6" />
+            <text x="216" y="209" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9a3412">RELAY</text>
+            <circle cx="196" cy="226" r="3" fill="#0f172a" />
+            <circle cx="236" cy="226" r="3" fill="#0f172a" />
+            <line id="f_animRelayArm" x1="196" y1="226" x2="236" y2="226" stroke="#ea580c" stroke-width="2.8" stroke-linecap="round" />
+            <!-- CT clamp ring (back half behind AC power wire) -->
+            <path d="M 194 148 A 5 10 0 0 0 194 168" fill="none" stroke="#9a3412" stroke-width="3.0" />
+            <!-- Actual AC power wire feeding heater directly -->
+            <path id="f_animAcOutWire" d="M 254 218 L 266 218 L 266 158 L 146 158 L 146 128 L 110 128" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linejoin="round" />
+            <!-- CT clamp ring (front half wrapping around AC power wire) + orange sense wire to reading -->
+            <path d="M 194 148 A 5 10 0 0 1 194 168" fill="none" stroke="#ea580c" stroke-width="3.0" stroke-linecap="round" />
+            <line x1="194" y1="148" x2="194" y2="140" stroke="#e67e22" stroke-width="1.8" />
+            <text x="178" y="170" text-anchor="middle" font-size="8" font-family="monospace" font-weight="700" fill="#9a3412">CT</text>
+            <path d="M 284 156 L 284 182 L 216 182 L 216 196" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#f_arrFwd)" />
+            <text x="252" y="177" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#475569">relay u</text>
+          </g>
+
+          <!-- 2. MCU: ESP32 -->
+          <g>
+            <g fill="#f59e0b">
+              <rect x="266" y="34" width="6" height="5" rx="1" /><rect x="278" y="34" width="6" height="5" rx="1" />
+              <rect x="290" y="34" width="6" height="5" rx="1" /><rect x="302" y="34" width="6" height="5" rx="1" />
+              <rect x="314" y="34" width="6" height="5" rx="1" /><rect x="326" y="34" width="6" height="5" rx="1" />
+              <rect x="338" y="34" width="6" height="5" rx="1" /><rect x="350" y="34" width="6" height="5" rx="1" />
+              <rect x="362" y="34" width="6" height="5" rx="1" /><rect x="374" y="34" width="6" height="5" rx="1" />
+              <rect x="266" y="151" width="6" height="5" rx="1" /><rect x="278" y="151" width="6" height="5" rx="1" />
+              <rect x="290" y="151" width="6" height="5" rx="1" /><rect x="302" y="151" width="6" height="5" rx="1" />
+              <rect x="314" y="151" width="6" height="5" rx="1" /><rect x="326" y="151" width="6" height="5" rx="1" />
+              <rect x="338" y="151" width="6" height="5" rx="1" /><rect x="350" y="151" width="6" height="5" rx="1" />
+              <rect x="362" y="151" width="6" height="5" rx="1" /><rect x="374" y="151" width="6" height="5" rx="1" />
+            </g>
+            <rect x="254" y="39" width="150" height="112" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+            <rect x="287" y="59" width="84" height="72" rx="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.4" />
+            <text x="329" y="92" text-anchor="middle" font-size="14" font-family="monospace" font-weight="700" fill="#1e293b">ESP32</text>
+            <text x="329" y="109" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#475569">WROOM</text>
+            <circle id="f_animEspLed" class="anim-led" cx="386" cy="54" r="4.5" fill="#22c55e" />
+            <text x="386" y="67" text-anchor="middle" font-size="7.5" font-family="monospace" fill="#94a3b8">TX</text>
+            <rect x="396" y="82" width="16" height="26" rx="2" fill="#94a3b8" stroke="#64748b" stroke-width="1" />
+            <text x="329" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">MCU</text>
+          </g>
+
+          <!-- USB Link -->
+          <use href="#f_pathUsbUp" stroke="#93c5fd" stroke-width="2.2" fill="none" marker-end="url(#f_arrBlue)" />
+          <text x="451" y="66" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1e40af">USB: T;I;u</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#f_pathUsbUp" /></animateMotion>
+            <rect x="-11" y="-6" width="22" height="12" rx="4" fill="#1f77b4" />
+            <text x="0" y="3" text-anchor="middle" font-size="7.5" font-family="monospace" font-weight="700" fill="#ffffff">5s</text>
+          </g>
+
+          <use id="f_animCmdLine" href="#f_pathUsbDown" stroke="#e67e22" stroke-width="2" stroke-dasharray="4 3" fill="none" marker-end="url(#f_arrOrange)" />
+          <text id="f_animCmdLabel" x="451" y="131" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#c2410c">u = 1 ('H')</text>
+
+          <!-- 3. LOCAL COMPUTER (FULL CONTROLLER VIEW) -->
+          <g>
+            <rect x="502" y="24" width="172" height="106" rx="8" fill="#0f172a" stroke="#334155" stroke-width="2" />
+            <rect x="509" y="31" width="158" height="92" rx="4" fill="#1e293b" />
+            <rect x="490" y="132" width="196" height="13" rx="5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.2" />
+            <rect x="568" y="132" width="40" height="4" rx="2" fill="#94a3b8" />
+
+            <rect x="509" y="31" width="158" height="18" rx="3" fill="#0f172a" />
+            <text x="516" y="43" font-size="8.5" font-weight="700" fill="#e2e8f0">Python Controller</text>
+            <text id="f_animPcPower" x="517" y="64" font-size="9.6" font-family="monospace" fill="#cbd5e1">P = 230×8.70 = 2001W</text>
+            <text id="f_animPcCost" x="517" y="81" font-size="9.6" font-family="monospace" fill="#fdba74">cost = €0.0004 / 5s</text>
+            <rect id="f_animPcBadge" x="517" y="92" width="142" height="22" rx="4" fill="#14532d" />
+            <text id="f_animPcStatus" x="588" y="106.5" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="700" fill="#86efac">HEAT (u = 1)</text>
+            <text x="588" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Local Computer</text>
+          </g>
+
+          <!-- 4. REE MARKET API (1x/day PVPC) -->
+          <g>
+            <use href="#f_pathRee" stroke="#fdba74" stroke-width="2" fill="none" marker-end="url(#f_arrOrange)" />
+            <circle r="3.6" fill="#e67e22">
+              <animateMotion dur="7.5s" repeatCount="indefinite"><mpath href="#f_pathRee" /></animateMotion>
+            </circle>
+            <rect x="494" y="188" width="188" height="48" rx="10" fill="#fff7ed" stroke="#e67e22" stroke-width="1.5" />
+            <path d="M 516 216 a 6 6 0 0 1 1 -11 a 8 8 0 0 1 15 -2 a 6 6 0 0 1 2 13 z" fill="#fdba74" stroke="#e67e22" stroke-width="1.2" />
+            <text x="544" y="207" font-size="10.5" font-weight="700" fill="#9a3412">REE PVPC API (1x/day)</text>
+            <text id="f_animReePrice" x="544" y="224" font-size="10.8" font-family="monospace" font-weight="700" fill="#c2410c">price = €0.17 / kWh</text>
+          </g>
+
+          <!-- Write Stream -> SQLite -->
+          <use href="#f_pathDb" stroke="#86efac" stroke-width="2.2" fill="none" marker-end="url(#f_arrGreen)" />
+          <text x="719" y="83" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="#166534">COMMIT</text>
+          <g>
+            <animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#f_pathDb" /></animateMotion>
+            <rect x="-5" y="-5" width="10" height="10" rx="2.5" fill="#2ca02c" />
+          </g>
+
+          <!-- 5. SQLITE DATABASE -->
+          <g>
+            <rect x="754" y="24" width="230" height="156" rx="12" fill="#f0fdf4" stroke="#2ca02c" stroke-width="1.6" />
+            <g transform="translate(766, 32)">
+              <rect x="0" y="0" width="26" height="32" rx="3.5" fill="#e2e8f0" stroke="#475569" stroke-width="1.4" />
+              <circle cx="3" cy="3" r="0.9" fill="#64748b" /><circle cx="23" cy="3" r="0.9" fill="#64748b" />
+              <circle cx="3" cy="29" r="0.9" fill="#64748b" /><circle cx="23" cy="29" r="0.9" fill="#64748b" />
+              <circle cx="13" cy="13" r="8.2" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <circle cx="13" cy="13" r="2.6" fill="#94a3b8" stroke="#475569" stroke-width="0.9" />
+              <path d="M 5.5 25 L 11 16.5" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="5.5" cy="25" r="1.8" fill="#475569" />
+              <circle cx="20.5" cy="25.5" r="1.8" fill="#22c55e" class="anim-led" />
+            </g>
+            <text x="801" y="46" font-size="11.5" font-weight="700" fill="#14532d">SQLite: history.db</text>
+            <text x="801" y="60" font-size="9.2" fill="#166534">Local Disk Storage (HDD)</text>
+
+            <rect x="768" y="74" width="202" height="27" rx="6" fill="#ffffff" stroke="#22c55e" stroke-width="1.4" />
+            <circle cx="780" cy="87.5" r="3.5" fill="#22c55e" class="anim-led" />
+            <text x="790" y="91.5" font-size="10.2" font-family="monospace" font-weight="700" fill="#0f172a">1. telemetry (5s + CSV)</text>
+
+            <rect id="f_animDbDraws" x="768" y="108" width="202" height="27" rx="6" fill="#ffffff" stroke="#bbf7d0" stroke-width="1.2" />
+            <text x="780" y="125.5" font-size="10.2" font-family="monospace" fill="#0f172a">2. water_draws (per shower)</text>
+
+            <rect x="768" y="142" width="202" height="27" rx="6" fill="#ffffff" stroke="#bbf7d0" stroke-width="1.2" />
+            <text x="780" y="159.5" font-size="10.2" font-family="monospace" fill="#0f172a">3. thermal_params (hourly)</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
     <footer>
       <span><strong>Smart Thermal Storage</strong> &middot; UPC CAPUEE (Control and Automation for the Efficient Use of Energy)</span>
       <span>
@@ -1690,13 +2424,13 @@
 
     const PRESETS = {
       kettle: {
-        volInit: 1.70, volMin: 1.0, volMax: 2.5, volStep: 0.05,
-        rthInit: 0.35, rthMin: 0.15, rthMax: 0.70, rthStep: 0.01,
-        tambModel: 21.0, tinlet: 18.0, heaterW: 2000.0,
-        tStart: 75.0, tLow: 71.0, tHigh: 77.0,
-        tMinEco: 45.0, tComfort: 65.0, tMaxSafe: 92.0, legTemp: 90.0,
-        dtS: 5.0, totalSteps: 101,
-        showerStart: 55, showerLen: 8, showerW: 5150.0,
+        volInit: 1.00, volMin: 0.6, volMax: 1.7, volStep: 0.05,
+        rthInit: 0.91, rthMin: 0.30, rthMax: 1.40, rthStep: 0.01,
+        tambModel: 23.5, tinlet: 18.0, heaterW: 2079.0,
+        tStart: 66.0, tLow: 64.0, tHigh: 68.0,
+        tMinEco: 45.0, tComfort: 60.0, tMaxSafe: 78.0, legTemp: 75.0,
+        dtS: 5.0, totalSteps: 129,
+        showerStart: 60, showerLen: 7, showerW: 4200.0,
         drawThreshCPerMin: 1.5, minEventDeltaT: 0.8,
         timeUnit: "min", timeDiv: 60.0, tauUnit: "min", tauDiv: 60.0,
       },
@@ -2001,6 +2735,8 @@
       renderStage4();
       renderStage5();
       drawTimeline();
+      drawHysteresis();
+      drawPriceBandChart();
       drawScatterOff();
       drawScatterOn();
       drawPlane3D();
@@ -2035,11 +2771,6 @@
 
         const pVal = i < n ? sim.powerW[i] : sim.powerW[n - 1];
         const iVal = i < n ? sim.iRms[i] : sim.iRms[n - 1];
-        const uVal = i < n ? sim.relay[i] : sim.relay[n - 1];
-        const hrOfStep = Math.floor((START_SEC + i * sim.cfg.dtS) / 3600) % 24;
-        const priceNow = TARIFFS.solar[hrOfStep];
-        const stepKwh = (pVal * (sim.cfg.dtS / 3600.0)) / 1000.0;
-        const stepCost = stepKwh * priceNow;
         const tag = i === selectedK ? `${i} (k)` : i === selectedK + 1 ? `${i} (k+1)` : `${i}`;
 
         html += `<tr class="${cls}" data-k="${Math.min(i, n - 1)}">` +
@@ -2048,9 +2779,6 @@
           `<td>${sim.tMeas[i].toFixed(2)}°C</td>` +
           `<td>${iVal.toFixed(2)}A</td>` +
           `<td>${pVal.toFixed(0)}W</td>` +
-          `<td>€${priceNow.toFixed(2)}</td>` +
-          `<td>€${stepCost.toFixed(4)}</td>` +
-          `<td>${uVal}</td>` +
           `</tr>`;
       }
       tbody.innerHTML = html;
@@ -2408,6 +3136,77 @@
       }
     }
 
+    function syncFlowDiagram(prefix, state) {
+      const el = (id) => document.getElementById(prefix + id);
+      const { temp, amp, power, u, shower, priceNow, stepCost, waterHex } = state;
+
+      const wf = el("animWaterFill"), ww = el("animWaterWave");
+      if (wf) wf.setAttribute("fill", waterHex);
+      if (ww) ww.setAttribute("fill", waterHex);
+
+      const coil = el("animHeaterCoil"), glow = el("animHeaterGlow"), bub = el("animBubbles"), drp = el("animShowerDrops");
+      if (coil) coil.setAttribute("stroke", u ? "#ea580c" : "#64748b");
+      if (glow) glow.style.display = u ? "inline" : "none";
+      if (bub) bub.style.display = u ? "inline" : "none";
+      if (drp) drp.style.display = shower ? "inline" : "none";
+
+      const pTitle = el("animPlantTitle"), pTemp = el("animPlantTemp"), pTamb = el("animPlantTamb"), pAmp = el("animPlantAmp");
+      if (pTitle) pTitle.textContent = mode === "kettle" ? "Plant: 1.0 L Kettle" : "Plant: 80 L Boiler";
+      if (pTemp) pTemp.textContent = `${temp.toFixed(1)}°C`;
+      if (pTamb) pTamb.textContent = `${sim.tambActual.toFixed(1)}°C`;
+      if (pAmp) pAmp.textContent = `${amp.toFixed(2)} A`;
+
+      const relayBox = el("animRelayBox"), relayArm = el("animRelayArm"), acOutWire = el("animAcOutWire");
+      if (relayBox && relayArm) {
+        relayBox.setAttribute("fill", u ? "#fff7ed" : "#f1f5f9");
+        relayBox.setAttribute("stroke", u ? "#e67e22" : "#94a3b8");
+        relayArm.setAttribute("x2", u ? "236" : "232");
+        relayArm.setAttribute("y2", u ? "226" : "213");
+        relayArm.setAttribute("stroke", u ? "#ea580c" : "#64748b");
+      }
+      if (acOutWire) {
+        acOutWire.setAttribute("stroke", u ? "#475569" : "#cbd5e1");
+      }
+
+      const cmdLine = el("animCmdLine");
+      if (cmdLine) {
+        cmdLine.setAttribute("stroke", u ? "#e67e22" : "#94a3b8");
+        cmdLine.setAttribute("marker-end", u ? `url(#${prefix}arrOrange)` : `url(#${prefix}arrFwd)`);
+      }
+      const cmdLbl = el("animCmdLabel");
+      if (cmdLbl) {
+        cmdLbl.setAttribute("fill", u ? "#c2410c" : "#475569");
+        cmdLbl.textContent = u ? "u = 1 ('H')" : "u = 0 ('L')";
+      }
+
+      const espLed = el("animEspLed");
+      if (espLed) espLed.setAttribute("fill", u ? "#f97316" : "#22c55e");
+
+      const pcPower = el("animPcPower"), pcCost = el("animPcCost"), reePrice = el("animReePrice");
+      if (pcPower) pcPower.textContent = `P = 230×${amp.toFixed(2)} = ${power.toFixed(0)}W`;
+      if (pcCost) pcCost.textContent = `cost = €${stepCost.toFixed(4)} / ${sim.cfg.dtS}s`;
+      if (reePrice) reePrice.textContent = `price = €${priceNow.toFixed(2)} / kWh`;
+
+      const pcBadge = el("animPcBadge"), pcStatus = el("animPcStatus");
+      if (pcBadge && pcStatus) {
+        if (u) {
+          pcBadge.setAttribute("fill", "#7c2d12");
+          pcStatus.setAttribute("fill", "#fed7aa");
+          pcStatus.textContent = "HEAT (u = 1)";
+        } else {
+          pcBadge.setAttribute("fill", "#1e3a8a");
+          pcStatus.setAttribute("fill", "#bfdbfe");
+          pcStatus.textContent = "COAST (u = 0)";
+        }
+      }
+
+      const dbDraws = el("animDbDraws");
+      if (dbDraws) {
+        dbDraws.setAttribute("fill", shower ? "#fef2f2" : "#ffffff");
+        dbDraws.setAttribute("stroke", shower ? "#d62728" : "#bbf7d0");
+      }
+    }
+
     function renderStage1Animation() {
       if (!sim || typeof TARIFFS === "undefined") return;
       const k = selectedK;
@@ -2416,80 +3215,41 @@
       const power = sim.powerW[k];
       const u = sim.relay[k];
       const shower = sim.isShower[k];
-      const timeStr = fmtTime(k, sim.cfg.dtS);
 
       const hrOfStep = Math.floor((START_SEC + k * sim.cfg.dtS) / 3600) % 24;
       const priceNow = TARIFFS.solar[hrOfStep];
       const stepCost = ((power * (sim.cfg.dtS / 3600.0)) / 1000.0) * priceNow;
 
-      // Water color shifts smoothly from cool blue (<=45°C) to warm orange/red (>=75°C)
-      const heatRatio = Math.max(0, Math.min(1, (temp - 40) / 45));
-      const rCol = Math.round(59 + heatRatio * (239 - 59));
-      const gCol = Math.round(130 + heatRatio * (68 - 130));
-      const bCol = Math.round(246 + heatRatio * (68 - 246));
+      // Calibrate thermal color ramp to the actual operating temperature range of each tank
+      const tCool = mode === "kettle" ? 47.0 : 46.0;
+      const tHot = mode === "kettle" ? 70.0 : 63.0;
+      const heatRatio = Math.max(0, Math.min(1, (temp - tCool) / (tHot - tCool)));
+      // Vivid 4-stop coolwarm thermal ramp: deep blue -> sky blue -> warm orange -> hot red
+      const stops = [
+        [0.00, [37, 99, 235]],
+        [0.35, [96, 165, 250]],
+        [0.65, [251, 146, 60]],
+        [1.00, [220, 38, 38]],
+      ];
+      let c0 = stops[0][1], c1 = stops[stops.length - 1][1], f = 0;
+      for (let s = 0; s < stops.length - 1; s++) {
+        if (heatRatio >= stops[s][0] && heatRatio <= stops[s + 1][0]) {
+          c0 = stops[s][1];
+          c1 = stops[s + 1][1];
+          f = (heatRatio - stops[s][0]) / (stops[s + 1][0] - stops[s][0]);
+          break;
+        }
+      }
+      const rCol = Math.round(c0[0] + f * (c1[0] - c0[0]));
+      const gCol = Math.round(c0[1] + f * (c1[1] - c0[1]));
+      const bCol = Math.round(c0[2] + f * (c1[2] - c0[2]));
       const waterHex = `rgb(${rCol}, ${gCol}, ${bCol})`;
 
-      document.getElementById("animWaterFill").setAttribute("fill", waterHex);
-      document.getElementById("animWaterWave").setAttribute("fill", waterHex);
-
-      // Heater coil, glow, bubbles & relay pill
-      document.getElementById("animHeaterCoil").setAttribute("stroke", u ? "#ea580c" : "#64748b");
-      document.getElementById("animHeaterGlow").style.display = u ? "inline" : "none";
-      document.getElementById("animBubbles").style.display = u ? "inline" : "none";
-      document.getElementById("animShowerDrops").style.display = shower ? "inline" : "none";
-
-      // Plant labels
-      document.getElementById("animPlantTitle").textContent =
-        mode === "kettle" ? "Plant: 1.7 L Kettle" : "Plant: 80 L Boiler";
-      document.getElementById("animPlantTemp").textContent = `${temp.toFixed(1)}°C`;
-      document.getElementById("animPlantAmp").textContent = `${amp.toFixed(2)} A`;
-
-      // Physical AC Relay switch contact arm & switched AC wire
-      const relayBox = document.getElementById("animRelayBox");
-      const relayArm = document.getElementById("animRelayArm");
-      const acOutWire = document.getElementById("animAcOutWire");
-      if (relayBox && relayArm && acOutWire) {
-        relayBox.setAttribute("fill", u ? "#fff7ed" : "#f1f5f9");
-        relayBox.setAttribute("stroke", u ? "#e67e22" : "#94a3b8");
-        // Closed contact horizontally (236, 226) when ON; open tilted up (232, 213) when OFF
-        relayArm.setAttribute("x2", u ? "236" : "232");
-        relayArm.setAttribute("y2", u ? "226" : "213");
-        relayArm.setAttribute("stroke", u ? "#ea580c" : "#64748b");
-        acOutWire.setAttribute("stroke", u ? "#ea580c" : "#cbd5e1");
-      }
-
-      const cmdLine = document.getElementById("animCmdLine");
-      if (cmdLine) {
-        cmdLine.setAttribute("stroke", u ? "#e67e22" : "#94a3b8");
-        cmdLine.setAttribute("marker-end", u ? "url(#arrOrange)" : "url(#arrFwd)");
-      }
-      document.getElementById("animCmdLabel").setAttribute("fill", u ? "#c2410c" : "#475569");
-      document.getElementById("animCmdLabel").textContent = u ? "u = 1 ('H')" : "u = 0 ('L')";
-
-      // ESP32 LED
-      document.getElementById("animEspLed").setAttribute("fill", u ? "#f97316" : "#22c55e");
-
-      // Computer & REE Price
-      document.getElementById("animPcPower").textContent = `P = 230×${amp.toFixed(2)} = ${power.toFixed(0)}W`;
-      document.getElementById("animPcCost").textContent = `cost = €${stepCost.toFixed(4)} / ${sim.cfg.dtS}s`;
-      document.getElementById("animReePrice").textContent = `price = €${priceNow.toFixed(2)} / kWh`;
-
-      const pcBadge = document.getElementById("animPcBadge");
-      const pcStatus = document.getElementById("animPcStatus");
-      if (u) {
-        pcBadge.setAttribute("fill", "#7c2d12");
-        pcStatus.setAttribute("fill", "#fed7aa");
-        pcStatus.textContent = "HEAT (u = 1)";
-      } else {
-        pcBadge.setAttribute("fill", "#1e3a8a");
-        pcStatus.setAttribute("fill", "#bfdbfe");
-        pcStatus.textContent = "COAST (u = 0)";
-      }
-
-      // Highlight SQLite water_draws card during active shower
-      const dbDraws = document.getElementById("animDbDraws");
-      dbDraws.setAttribute("fill", shower ? "#fef2f2" : "#ffffff");
-      dbDraws.setAttribute("stroke", shower ? "#d62728" : "#bbf7d0");
+      const state = { temp, amp, power, u, shower, priceNow, stepCost, waterHex };
+      syncFlowDiagram("", state);
+      syncFlowDiagram("r_", state);
+      syncFlowDiagram("p_", state);
+      syncFlowDiagram("f_", state);
     }
 
     function syncSelected() {
@@ -2500,6 +3260,8 @@
       renderPairBar();
       renderStage5();
       drawTimeline();
+      drawHysteresis();
+      drawPriceBandChart();
       drawScatterOff();
       drawScatterOn();
       drawPlane3D();
@@ -2695,6 +3457,253 @@
       ctx.textBaseline = "middle";
       ctx.fillText("Water Temp (°C)", 0, 0);
       ctx.restore();
+    }
+
+    function drawHysteresis() {
+      const canvas = document.getElementById("cvHysteresis");
+      if (!canvas || !sim) return;
+      const { ctx, w, h } = prepCanvas(canvas, 195);
+      const pad = { l: 64, r: 16, t: 16, b: 32 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const n = sim.relay.length;
+      const tMax = (n * sim.cfg.dtS) / sim.cfg.timeDiv;
+      const tLow = sim.cfg.tLow;
+      const tHigh = sim.cfg.tHigh;
+      const yMin = Math.floor(Math.min(...sim.tMeas, tLow) - 2.5);
+      const yMax = Math.ceil(Math.max(...sim.tMeas, tHigh) + 2.5);
+
+      const xPx = (k) => pad.l + (k / n) * plotW;
+      const yPx = (v) => pad.t + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+      drawAxes(ctx, pad, plotW, plotH, 5, 4);
+
+      // Shaded deadband between T_low and T_high
+      ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.fillRect(pad.l, yPx(tHigh), plotW, yPx(tLow) - yPx(tHigh));
+
+      // Shaded Relay ON intervals
+      for (let k = 0; k < n; k++) {
+        if (sim.relay[k] === 1) {
+          ctx.fillStyle = "rgba(230, 126, 34, 0.18)";
+          ctx.fillRect(xPx(k), pad.t, Math.max(1.5, xPx(k + 1) - xPx(k)), plotH);
+        }
+      }
+
+      // Horizontal dashed T_low and T_high thresholds
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#e67e22";
+      ctx.beginPath(); ctx.moveTo(pad.l, yPx(tLow)); ctx.lineTo(pad.l + plotW, yPx(tLow)); ctx.stroke();
+      ctx.strokeStyle = "#2563eb";
+      ctx.beginPath(); ctx.moveTo(pad.l, yPx(tHigh)); ctx.lineTo(pad.l + plotW, yPx(tHigh)); ctx.stroke();
+      ctx.restore();
+
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = "#1d4ed8";
+      ctx.fillText(`T_high = ${tHigh.toFixed(0)}°C (OFF)`, pad.l + plotW - 6, yPx(tHigh) - 3);
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#c2410c";
+      ctx.fillText(`T_low = ${tLow.toFixed(0)}°C (ON)`, pad.l + plotW - 6, yPx(tLow) + 3);
+
+      // Measured water temp curve
+      ctx.beginPath();
+      ctx.strokeStyle = "#1f77b4";
+      ctx.lineWidth = 2.1;
+      for (let i = 0; i <= n; i++) {
+        if (i === 0) ctx.moveTo(xPx(i), yPx(sim.tMeas[i]));
+        else ctx.lineTo(xPx(i), yPx(sim.tMeas[i]));
+      }
+      ctx.stroke();
+
+      // Selected k marker
+      const k = selectedK;
+      const sx = xPx(k), sy = yPx(sim.tMeas[k]);
+      ctx.save();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(sx, pad.t); ctx.lineTo(sx, pad.t + plotH); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(sx, sy, 4.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(sx, sy, 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Axes labels
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const v = yMax - ((yMax - yMin) * i) / 4;
+        ctx.fillText(`${v.toFixed(0)}°C`, pad.l - 7, pad.t + (plotH * i) / 4);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i <= 5; i++) {
+        const tv = (tMax * i) / 5;
+        ctx.fillText(`${tv.toFixed(1)} ${sim.cfg.timeUnit}`, pad.l + (plotW * i) / 5, pad.t + plotH + 8);
+      }
+      ctx.save();
+      ctx.translate(15, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Water Temp (°C)", 0, 0);
+      ctx.restore();
+
+      const bar = document.getElementById("hystInspector");
+      if (bar) {
+        const temp = sim.tMeas[k];
+        const u = sim.relay[k];
+        let reason = u ? "Inside deadband (holding ON)" : "Inside deadband (holding OFF)";
+        if (temp <= tLow) reason = "At or below T_low (trigger ON)";
+        else if (temp >= tHigh) reason = "At or above T_high (trigger OFF)";
+        const cmdHtml = u
+          ? `<span style="color:#c2410c; font-weight:700;">'H' (Relay ON)</span>`
+          : `<span style="color:#1e40af; font-weight:700;">'L' (Relay OFF)</span>`;
+        bar.innerHTML =
+          `<div><strong>Sample k=${k} (${fmtTime(k, sim.cfg.dtS)}):</strong> <span class="mono">T = ${temp.toFixed(2)} °C &nbsp;|&nbsp; Band [${tLow.toFixed(0)}, ${tHigh.toFixed(0)}] °C</span></div>` +
+          `<div class="mono">${reason} &nbsp;&rarr;&nbsp; USB: ${cmdHtml}</div>`;
+      }
+    }
+
+    function drawPriceBandChart() {
+      const canvas = document.getElementById("cvPriceBand");
+      if (!canvas || typeof TARIFFS === "undefined") return;
+      const { ctx, w, h } = prepCanvas(canvas, 235);
+      const pad = { l: 60, r: 54, t: 18, b: 32 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      const sel = document.getElementById("selPbTariff");
+      const tariffKey = sel ? sel.value : "solar";
+      const prices = TARIFFS[tariffKey] || TARIFFS.solar;
+      const p25 = percentile(prices, 25);
+      const p75 = percentile(prices, 75);
+
+      const isKettle = mode === "kettle";
+      const tCheap = isKettle ? 76 : 70;
+      const tNorm = isKettle ? 66 : 60;
+      const tPeak = isKettle ? 55 : 50;
+      const hyst = 2.0;
+
+      const elC = document.getElementById("pbCheapVal");
+      const elN = document.getElementById("pbNormVal");
+      const elP = document.getElementById("pbPeakVal");
+      if (elC) elC.textContent = `${tCheap} ± 2 °C`;
+      if (elN) elN.textContent = `${tNorm} ± 2 °C`;
+      if (elP) elP.textContent = `${tPeak} ± 2 °C`;
+
+      const yMin = isKettle ? 46 : 40;
+      const yMax = isKettle ? 84 : 78;
+      const maxPrice = 0.35;
+      const colW = plotW / 24;
+      const xHr = (hr) => pad.l + hr * colW;
+      const yTemp = (t) => pad.t + plotH - ((t - yMin) / (yMax - yMin)) * plotH;
+      const yPrice = (p) => pad.t + plotH - (p / maxPrice) * plotH;
+
+      drawAxes(ctx, pad, plotW, plotH, 6, 4);
+
+      const hrSel = typeof selectedHour === "number" ? selectedHour : 9;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.06)";
+      ctx.fillRect(xHr(hrSel), pad.t, colW, plotH);
+
+      const tiers = [];
+      for (let hr = 0; hr < 24; hr++) {
+        const p = prices[hr];
+        let tier = "NORMAL", tgt = tNorm, fill = "rgba(31, 119, 180, 0.18)", stroke = "#1f77b4";
+        if (p <= p25) {
+          tier = "CHEAP"; tgt = tCheap; fill = "rgba(34, 197, 94, 0.22)"; stroke = "#16a34a";
+        } else if (p >= p75) {
+          tier = "PEAK"; tgt = tPeak; fill = "rgba(214, 39, 40, 0.18)"; stroke = "#d62728";
+        }
+        tiers.push({ tier, tgt, p });
+
+        const yTop = yTemp(tgt + hyst);
+        const yBot = yTemp(tgt - hyst);
+        ctx.fillStyle = fill;
+        ctx.fillRect(xHr(hr) + 1, yTop, colW - 2, yBot - yTop);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(xHr(hr) + 1, yTop); ctx.lineTo(xHr(hr) + colW - 1, yTop);
+        ctx.moveTo(xHr(hr) + 1, yBot); ctx.lineTo(xHr(hr) + colW - 1, yBot);
+        ctx.stroke();
+      }
+
+      // Price P25 & P75 dashed reference lines (right axis)
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "#16a34a";
+      ctx.beginPath(); ctx.moveTo(pad.l, yPrice(p25)); ctx.lineTo(pad.l + plotW, yPrice(p25)); ctx.stroke();
+      ctx.strokeStyle = "#d62728";
+      ctx.beginPath(); ctx.moveTo(pad.l, yPrice(p75)); ctx.lineTo(pad.l + plotW, yPrice(p75)); ctx.stroke();
+      ctx.restore();
+
+      // Stepped hourly price curve (dark line)
+      ctx.beginPath();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.0;
+      for (let hr = 0; hr < 24; hr++) {
+        const py = yPrice(prices[hr]);
+        if (hr === 0) ctx.moveTo(xHr(hr), py);
+        else ctx.lineTo(xHr(hr), py);
+        ctx.lineTo(xHr(hr + 1), py);
+      }
+      ctx.stroke();
+
+      // Selected hour dot on price curve
+      const selPy = yPrice(prices[hrSel]);
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(xHr(hrSel) + colW / 2, selPy, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Left axis: Temp (°C)
+      ctx.fillStyle = "#475569";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const v = yMax - ((yMax - yMin) * i) / 4;
+        ctx.fillText(`${v.toFixed(0)}°C`, pad.l - 7, pad.t + (plotH * i) / 4);
+      }
+      // Right axis: Price (€/kWh)
+      ctx.textAlign = "left";
+      for (let i = 0; i <= 4; i++) {
+        const pv = maxPrice - (maxPrice * i) / 4;
+        ctx.fillText(`€${pv.toFixed(2)}`, pad.l + plotW + 6, pad.t + (plotH * i) / 4);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const hr of [0, 4, 8, 12, 16, 20, 23]) {
+        ctx.fillText(`${String(hr).padStart(2, "0")}:00`, xHr(hr) + colW / 2, pad.t + plotH + 7);
+      }
+      ctx.save();
+      ctx.translate(15, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Hysteresis Band (°C)", 0, 0);
+      ctx.restore();
+
+      const bar = document.getElementById("priceBandInspector");
+      if (bar) {
+        const cur = tiers[hrSel];
+        const tierColor = cur.tier === "CHEAP" ? "#15803d" : cur.tier === "PEAK" ? "#b91c1c" : "#1e40af";
+        bar.innerHTML =
+          `<div><strong>Hour ${String(hrSel).padStart(2, "0")}:00:</strong> ` +
+          `<span class="mono">Price = €${cur.p.toFixed(2)}/kWh (P25=€${p25.toFixed(2)}, P75=€${p75.toFixed(2)})</span></div>` +
+          `<div class="mono">Tier: <strong style="color:${tierColor};">${cur.tier}</strong> &nbsp;&rarr;&nbsp; Band <strong>[${cur.tgt - hyst}, ${cur.tgt + hyst}] °C</strong></div>`;
+      }
     }
 
     function drawScatterOff() {
@@ -3354,13 +4363,15 @@
     }
 
     function setFlowPacketsActive(active) {
-      const svg = document.getElementById("stage1Svg");
-      if (!svg) return;
-      if (active) {
-        if (typeof svg.unpauseAnimations === "function") svg.unpauseAnimations();
-      } else {
-        if (typeof svg.pauseAnimations === "function") svg.pauseAnimations();
-      }
+      ["stage1Svg", "stageRelaySvg", "stagePriceSvg", "stageFinalSvg"].forEach((id) => {
+        const svg = document.getElementById(id);
+        if (!svg) return;
+        if (active) {
+          if (typeof svg.unpauseAnimations === "function") svg.unpauseAnimations();
+        } else {
+          if (typeof svg.pauseAnimations === "function") svg.pauseAnimations();
+        }
+      });
     }
 
     function stopPlayback() {
@@ -3454,6 +4465,7 @@
 
     // Click or drag on timeline OR residual plot to select any pair (k -> k+1) across all 5 stages
     const cvTimeline = document.getElementById("cvTimeline");
+    const cvHysteresis = document.getElementById("cvHysteresis");
     const cvResidual = document.getElementById("cvResidual");
     function pickFromAxis(canvas, e) {
       if (!sim) return;
@@ -3488,7 +4500,7 @@
       canvas.addEventListener("dragstart", (e) => e.preventDefault());
     }
 
-    [cvTimeline, cvResidual].forEach((cv) => makeDraggable(cv, (e) => pickFromAxis(cv, e)));
+    [cvTimeline, cvHysteresis, cvResidual].forEach((cv) => { if (cv) makeDraggable(cv, (e) => pickFromAxis(cv, e)); });
 
     window.addEventListener("resize", () => {
       if (sim) {
@@ -4301,6 +5313,23 @@
     ["selTariff", "chkAway", "chkLegionella"].forEach((id) => {
       document.getElementById(id).addEventListener("change", runMpcScheduler);
     });
+    const selPbTariff = document.getElementById("selPbTariff");
+    if (selPbTariff) selPbTariff.addEventListener("change", drawPriceBandChart);
+    const cvPriceBand = document.getElementById("cvPriceBand");
+    if (cvPriceBand) {
+      makeDraggable(cvPriceBand, (e) => {
+        const rect = cvPriceBand.getBoundingClientRect();
+        const plotW = rect.width - 60 - 54;
+        const x = e.clientX - rect.left - 60;
+        const hr = Math.max(0, Math.min(23, Math.floor((x / plotW) * 24)));
+        if (hr !== selectedHour) {
+          selectedHour = hr;
+          drawPriceBandChart();
+          if (habitSim) { renderStage6(); drawHabit(); }
+          if (mpcSim) { renderStage7(); drawMpcCharts(); }
+        }
+      });
+    }
 
     [document.getElementById("cvMpcTemp"), document.getElementById("cvMpcPrice")].forEach((cv) => {
       function pickMpcHour(e) {
