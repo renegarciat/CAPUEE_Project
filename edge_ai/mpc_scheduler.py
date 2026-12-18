@@ -46,7 +46,7 @@ class LookAheadMPCScheduler:
         lambda_comfort: float = 0.035,
         lambda_co2_eur_per_kg: float = 0.0,
         temp_grid_step_c: float = 1.0,
-        duty_levels: Tuple = (0.0, 0.25, 0.5, 0.75, 1.0),
+        duty_levels: Optional[Tuple] = None,
     ):
         self.plant = plant
         self.twin = twin
@@ -58,6 +58,12 @@ class LookAheadMPCScheduler:
             temp_grid_step_c,
             dtype=float,
         )
+        if duty_levels is None:
+            if plant.volume_liters < 10.0:
+                # Fine hourly duty steps for 1.1L kettle (1% = ~21 W average)
+                duty_levels = (0.0, 0.01, 0.02, 0.03, 0.04, 0.06, 0.08)
+            else:
+                duty_levels = (0.0, 0.25, 0.5, 0.75, 1.0)
         self.duty_levels = np.array(duty_levels, dtype=float)
 
     def _interp_value(self, v_next: np.ndarray, t_next_arr: np.ndarray) -> np.ndarray:
@@ -144,9 +150,9 @@ class LookAheadMPCScheduler:
             comfort_deficit = np.maximum(0.0, self.plant.t_comfort_c - t_avail)
             discomfort_cost = self.lambda_comfort * p_dem * (comfort_deficit ** 2)
 
-            # Soft penalty if tank drops below eco floor
+            # Soft penalty if tank drops below eco floor (relaxed to 0 in Away / Holiday mode)
             floor_deficit = np.maximum(0.0, self.plant.t_min_eco_c - t_next)
-            floor_cost = 0.02 * (floor_deficit ** 2)
+            floor_cost = 0.0 if away_mode else 0.02 * (floor_deficit ** 2)
 
             # Hard penalty if trying to overheat past T_max_safe
             overheat_excess = np.maximum(0.0, (t_eq + (t_curr - t_eq) * alpha) - self.plant.t_max_safe_c)

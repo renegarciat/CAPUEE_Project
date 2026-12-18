@@ -42,13 +42,13 @@ BOILER_80L = PlantConfig(
     draw_residual_thresh_c_per_min=0.06,
 )
 
-# Benchtop 1.7L electric kettle prototype (laboratory validation plant)
+# Benchtop 1.0L electric kettle prototype (unconstrained OLS characterized lab plant)
 KETTLE_PROTOTYPE = PlantConfig(
-    name="benchtop_kettle_1.7L",
-    volume_liters=1.7,
-    heater_power_w=2000.0,
-    r_th_init_k_per_w=0.35,       # Uninsulated kettle loses heat much faster (τ ≈ 41 min)
-    t_ambient_c=21.0,
+    name="benchtop_kettle_1.0L",
+    volume_liters=1.01,           # Unconstrained OLS inferred effective mass (C_th ≈ 4.21 kJ/K)
+    heater_power_w=2079.0,
+    r_th_init_k_per_w=0.910,      # Characterized thermal resistance (τ ≈ 63.9 min)
+    t_ambient_c=23.5,
     t_cold_inlet_c=18.0,
     t_min_eco_c=45.0,
     t_comfort_c=65.0,

@@ -1422,14 +1422,14 @@
             <div class="pipe-desc">9.04 A RMS from SCT-013 CT clamp; 0.00 A while OFF.</div>
           </div>
           <div class="pipe-step">
-            <div class="pipe-label">Unconstrained OLS Fit</div>
+            <div class="pipe-label">Unconstrained OLS Fit (Active)</div>
             <div class="pipe-val" style="color: var(--blue);">C = 4.21 kJ/K &middot; R = 0.91 K/W</div>
             <div class="pipe-desc">Inferred ~1.01 L water, &tau; = 63.9 min (1-step RMSE 0.48 &deg;C).</div>
           </div>
           <div class="pipe-step">
-            <div class="pipe-label">1.1 L Settled Cooling Fit</div>
-            <div class="pipe-val" style="color: var(--green);">C = 4.60 kJ/K &middot; R = 1.21 K/W</div>
-            <div class="pipe-desc">&tau; = 92.8 min; 1-step cooling RMSE = 0.053 &deg;C (sensor resolution).</div>
+            <div class="pipe-label">Sensorless Draw Validation</div>
+            <div class="pipe-val" style="color: var(--green);">67 mL est. vs. 60 mL poured</div>
+            <div class="pipe-desc">Only +7 mL (11.7%) error on a real cold-water pour with no flow meter.</div>
           </div>
         </div>
       </div>
@@ -2424,12 +2424,12 @@
 
     const PRESETS = {
       kettle: {
-        volInit: 1.00, volMin: 0.6, volMax: 1.7, volStep: 0.05,
-        rthInit: 0.91, rthMin: 0.30, rthMax: 1.40, rthStep: 0.01,
+        volInit: 1.01, volMin: 0.6, volMax: 1.7, volStep: 0.05,
+        rthInit: 0.910, rthMin: 0.30, rthMax: 1.40, rthStep: 0.01,
         tambModel: 23.5, tinlet: 18.0, heaterW: 2079.0,
         tStart: 66.0, tLow: 64.0, tHigh: 68.0,
         tMinEco: 45.0, tComfort: 60.0, tMaxSafe: 78.0, legTemp: 75.0,
-        dtS: 5.0, totalSteps: 129,
+        dtS: 5.0, totalSteps: 130,
         showerStart: 60, showerLen: 7, showerW: 4200.0,
         drawThreshCPerMin: 1.5, minEventDeltaT: 0.8,
         timeUnit: "min", timeDiv: 60.0, tauUnit: "min", tauDiv: 60.0,

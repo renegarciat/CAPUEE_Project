@@ -510,7 +510,7 @@ def main() -> None:
     parser.add_argument("--duration-min", type=float, default=None, help="Optional maximum recording duration in minutes.")
     parser.add_argument("--draw-test", action="store_true", help="Live cold-water pour test (kettle already hot, relay OFF).")
     parser.add_argument("--r-th", type=float, default=0.910, help="Calibrated R_th [K/W] for --draw-test (default: 0.910).")
-    parser.add_argument("--c-th", type=float, default=4214.0, help="Calibrated C_th [J/K] for --draw-test (default: 4214.0).")
+    parser.add_argument("--c-th", type=float, default=4213.9, help="Calibrated C_th [J/K] for --draw-test (default: 4213.9).")
     parser.add_argument("--csv", default=None, help="Offline mode: analyze an existing characterization CSV file.")
     parser.add_argument("--show", action="store_true", help="Display matplotlib plot window interactively.")
     args = parser.parse_args()

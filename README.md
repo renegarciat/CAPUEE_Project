@@ -14,19 +14,19 @@ After reviewing currently installed boilers and assessing the purchase of a real
 ---
 ## 2. System Definition
 
-We first define our real-life scenario before translating it into code. Because we are building a scaled prototype, we compare our target full-size residential water heater directly against our toy model. Using the same `2,000 W` heating power on a `1.0 L` uninsulated mass compresses a multi-hour domestic heating and cooling cycle into a few minutes, which lets us test the full closed-loop hardware and price-control stack live in the lab.
+We first define our real-life scenario before translating it into code. Because we are building a scaled prototype, we compare our target full-size residential water heater directly against our toy model. Using the same `~2,000 W` heating power on a `~1.0 L` uninsulated mass compresses a multi-hour domestic heating and cooling cycle into a few minutes, which lets us test the full closed-loop hardware and price-control stack live in the lab.
 
 | Physical / Control Parameter | Domestic Boiler | Kettle | Notes |
 | :--- | :--- | :--- | :--- |
-| **Water Volume ($V$)** | `80.0 L` | `1.0 L` | `80x` smaller |
-| **Rated Heater Power ($P_{\text{heater}}$)** | `2,000 W` (`~8.7 A` at `230 V`) | `2,000 W` (`~9.0 A` measured at `230 V`) | Identical |
-| **Thermal Capacitance ($C_{\text{th}} = m c_p$)** | `334.9 kJ/K` (`93.0 Wh/K`) | `4.19 kJ/K` (`1.16 Wh/K`) | Kettle heats up `~80x` faster per degree (`~29 °C/min`) |
+| **Water Volume ($V$)** | `80.0 L` | `1.01 L` (effective, OLS) | `~79x` smaller (filled to `1.1 L`, `1.01 L` inferred automatically) |
+| **Rated Heater Power ($P_{\text{heater}}$)** | `2,000 W` (`~8.7 A` at `230 V`) | `2,079 W` (`9.04 A` measured at `230 V`) | Measured with SCT-013 CT clamp |
+| **Thermal Capacitance ($C_{\text{th}} = m c_p$)** | `334.9 kJ/K` (`93.0 Wh/K`) | `4.21 kJ/K` (`1.17 Wh/K`) | Kettle heats up `~79x` faster per degree (`~29.6 °C/min`) |
 | **Operating Temp. Swing ($T_{\text{min,eco}}$ to $T_{\text{max,safe}}$)** | `38 °C` to `70 °C` | `45 °C` to `78 °C` | Capped below `80 °C` to protect the submerged DS18B20 probe cable |
 | **Hardware Safety Cutoff ($T_{\text{cutoff}}$)** | `75 °C` | `80 °C` | Prevents boiling and protects the probe cable |
-| **Usable Stored Energy ($\Delta Q$ across swing)** | `2.98 kWh` (`~89 min` full charge) | `0.038 kWh` (`38.4 Wh`, `~1.2 min` full charge) | Full charge cycle completes inside a short lab demo |
-| **Thermal Resistance ($R_{\text{th}}$ to ambient)** | `0.65 K/W` (polyurethane foam insulation) | `0.91 K/W` (measured on 1 L benchtop kettle) | Higher loss per liter lets us observe natural cooling live |
-| **Cooling Time Constant ($\tau = R_{\text{th}} C_{\text{th}}$)** | `~60.5 hours` | `~63.5 minutes` | Scales a multi-day thermal battery cycle down to `~1 hour` |
-| **Ambient / Cold Inlet Temp. ($T_{\text{amb}} / T_{\text{inlet}}$)** | `20 °C` / `15 °C` | `21 °C` / `18 °C` | Cold tap-water refills simulate household shower draws |
+| **Usable Stored Energy ($\Delta Q$ across swing)** | `2.98 kWh` (`~89 min` full charge) | `0.039 kWh` (`38.6 Wh`, `~1.1 min` full charge) | Full charge cycle completes inside a short lab demo |
+| **Thermal Resistance ($R_{\text{th}}$ to ambient)** | `0.65 K/W` (polyurethane foam insulation) | `0.910 K/W` (unconstrained OLS fit) | Validated by `67 mL` sensorless estimate on a real `60 mL` pour |
+| **Cooling Time Constant ($\tau = R_{\text{th}} C_{\text{th}}$)** | `~60.5 hours` | `~63.9 minutes` | Scales a multi-day thermal battery cycle down to `~1 hour` |
+| **Ambient / Cold Inlet Temp. ($T_{\text{amb}} / T_{\text{inlet}}$)** | `20 °C` / `15 °C` | `23.5 °C` / `18 °C` | Live ambient measured with LM35; cold refills simulate showers |
 
 ### Part 1: Base Model Definition
 
@@ -43,10 +43,10 @@ In this formulation, $C_{\text{th}} = m \cdot c_p$ (`J/K`) is the thermal capaci
 $$T_{\text{water}}(t) = T_{\infty} + \left(T_0 - T_{\infty}\right) e^{-t / \tau}$$
 
 #### Part 1.1. Kettle Model
-Plugging in our characterized 1.0 L kettle parameters ($V = 1.0\text{ L} \Rightarrow C_{\text{th}} = 4{,}186\text{ J/K}$, $R_{\text{th}} = 0.91\text{ K/W}$, $P_{\text{heater}} = 2{,}000\text{ W}$, $T_{\text{amb}} = 21^\circ\text{C}$) gives $\tau = 3{,}809\text{ s} \approx 1.06\text{ h}$ (`63.5 min`), which lets us simulate how a baseline thermostat holding a fixed `66 ± 2 °C` (`64 °C to 68 °C`) hysteresis band behaves over a 1-hour window:
-* **Initial cooling from setpoint ($u = 0$):** Starting at $T_0 = 66^\circ\text{C}$ with the relay off ($T_{\infty} = 21^\circ\text{C}$), standby losses cool the water down to the lower boundary ($64^\circ\text{C}$) in `~2.9 min`.
-* **Short heating pulse ($u = 1$):** Reaching $64^\circ\text{C}$ switches the `2.0 kW` heater on, driving the water right up to the upper boundary ($68^\circ\text{C}$) in `~8.6 seconds`.
-* **Repeated cycling ($u = 0 \leftrightarrow 1$):** At $68^\circ\text{C}$, the relay switches off and the water cools back to $64^\circ\text{C}$ every `~5.8 min`, firing roughly `10` short `2.0 kW` pulses every hour.
+Plugging in our unconstrained OLS kettle parameters ($C_{\text{th}} = 4{,}214\text{ J/K} \Rightarrow V_{\text{eff}} \approx 1.01\text{ L}$, $R_{\text{th}} = 0.910\text{ K/W}$, $P_{\text{heater}} = 2{,}079\text{ W}$, $T_{\text{amb}} = 23.5^\circ\text{C}$) gives $\tau = 3{,}835\text{ s} \approx 1.07\text{ h}$ (`63.9 min`), which lets us simulate how a baseline thermostat holding a fixed `66 ± 2 °C` (`64 °C to 68 °C`) hysteresis band behaves over a 1-hour window:
+* **Initial cooling from setpoint ($u = 0$):** Starting at $T_0 = 66^\circ\text{C}$ with the relay off ($T_{\infty} = 23.5^\circ\text{C}$), standby losses cool the water down to the lower boundary ($64^\circ\text{C}$) in `~3.1 min`.
+* **Short heating pulse ($u = 1$):** Reaching $64^\circ\text{C}$ switches the `2.08 kW` heater on, driving the water right up to the upper boundary ($68^\circ\text{C}$) in `~8.3 seconds`.
+* **Repeated cycling ($u = 0 \leftrightarrow 1$):** At $68^\circ\text{C}$, the relay switches off and the water cools back to $64^\circ\text{C}$ every `~6.2 min`, firing roughly `9 to 10` short `2.08 kW` pulses every hour.
 
 ![Baseline 1R1C Hysteresis Behavior](docs/thermal_model_kettle.png)
 
